@@ -1,0 +1,1309 @@
+/**
+ * SilentSnap — Silent Screenshot via Android Accessibility Service
+ *
+ * Features:
+ * - Single silent screenshot (in-app & delayed)
+ * - Auto-Snap: continuously takes screenshots every 5s while in other apps,
+ *   and automatically stops the instant you return back to SilentSnap!
+ * - Floating camera widget
+ * - Background foreground service + notification snap
+ * - Quick settings tile
+ *
+ * @format
+ */
+
+import React, {useState, useCallback, useRef, useEffect} from 'react';
+import {
+  NativeModules,
+  Alert,
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  StatusBar,
+  Animated,
+  Easing,
+  ActivityIndicator,
+  ToastAndroid,
+  AppState,
+  Switch,
+  ScrollView,
+  TextInput,
+} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+
+// ── Native Bridge ────────────────────────────────────────────────────────
+interface ISilentSnapModule {
+  isAccessibilityServiceEnabled(): Promise<boolean>;
+  openAccessibilitySettings(): Promise<boolean>;
+  captureScreen(): Promise<string>;
+  captureScreenToPath(outputPath: string): Promise<string>;
+  minimizeApp(): void;
+  startAutoSnap(intervalSeconds: number): Promise<boolean>;
+  stopAutoSnap(): Promise<number>;
+  isAutoSnapRunning(): Promise<boolean>;
+  getAutoSnapCount(): Promise<number>;
+  getLastCompletedCount(): Promise<number>;
+  isOverlayPermissionGranted(): Promise<boolean>;
+  requestOverlayPermission(): Promise<boolean>;
+  startFloatingButton(): Promise<boolean>;
+  stopFloatingButton(): Promise<boolean>;
+  isFloatingButtonRunning(): Promise<boolean>;
+  startBackgroundService(): Promise<boolean>;
+  stopBackgroundService(): Promise<boolean>;
+  isBackgroundServiceRunning(): Promise<boolean>;
+  isBatteryOptimizationIgnored(): Promise<boolean>;
+  requestIgnoreBatteryOptimization(): Promise<boolean>;
+  isAppIconHidden(): Promise<boolean>;
+  setAppIconHidden(hidden: boolean): Promise<boolean>;
+  startRemoteServer(port: number): Promise<string>;
+  stopRemoteServer(): Promise<boolean>;
+  isRemoteServerRunning(): Promise<boolean>;
+  getRemoteServerUrl(): Promise<string | null>;
+  getDeviceIpAddress(): Promise<string | null>;
+  copyToClipboard(text: string): Promise<boolean>;
+  setCloudConfig(url: string, enabled: boolean): Promise<boolean>;
+  getCloudServerUrl(): Promise<string>;
+  isCloudSyncEnabled(): Promise<boolean>;
+  isCloudConnected(): Promise<boolean>;
+}
+
+const {SilentSnapModule} = NativeModules as {
+  SilentSnapModule: ISilentSnapModule;
+};
+
+function App(): React.JSX.Element {
+  const [isA11yEnabled, setIsA11yEnabled] = useState(false);
+  const [isCheckingA11y, setIsCheckingA11y] = useState(false);
+  const [isFloatingActive, setIsFloatingActive] = useState(false);
+  const [isBackgroundActive, setIsBackgroundActive] = useState(false);
+  const [isBatteryIgnored, setIsBatteryIgnored] = useState(false);
+  const [isAutoSnapActive, setIsAutoSnapActive] = useState(false);
+  const [autoSnapCount, setAutoSnapCount] = useState(0);
+  const [isIconHidden, setIsIconHidden] = useState(false);
+  const [isRemoteActive, setIsRemoteActive] = useState(false);
+  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
+  const [deviceIp, setDeviceIp] = useState<string | null>(null);
+  const [isCloudEnabled, setIsCloudEnabled] = useState(false);
+  const [cloudUrlInput, setCloudUrlInput] = useState('');
+  const [isCloudConnected, setIsCloudConnected] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [lastCapturePath, setLastCapturePath] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState(
+    'Checking Accessibility Service status…',
+  );
+
+  // Animations
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(25)).current;
+
+  // Check state
+  const checkState = useCallback(async () => {
+    setIsCheckingA11y(true);
+    try {
+      const a11yActive = await SilentSnapModule.isAccessibilityServiceEnabled();
+      setIsA11yEnabled(a11yActive);
+
+      const floatingActive =
+        await SilentSnapModule.isFloatingButtonRunning();
+      setIsFloatingActive(floatingActive);
+
+      const bgActive =
+        await SilentSnapModule.isBackgroundServiceRunning();
+      setIsBackgroundActive(bgActive);
+
+      const battIgnored =
+        await SilentSnapModule.isBatteryOptimizationIgnored();
+      setIsBatteryIgnored(battIgnored);
+
+      const autoSnapRunning =
+        await SilentSnapModule.isAutoSnapRunning();
+      setIsAutoSnapActive(autoSnapRunning);
+
+      const iconHidden = await SilentSnapModule.isAppIconHidden();
+      setIsIconHidden(iconHidden);
+
+      const isServerRunning = await SilentSnapModule.isRemoteServerRunning();
+      setIsRemoteActive(isServerRunning);
+      const sUrl = await SilentSnapModule.getRemoteServerUrl();
+      setRemoteUrl(sUrl);
+      const ip = await SilentSnapModule.getDeviceIpAddress();
+      setDeviceIp(ip);
+
+      const cloudEnabled = await SilentSnapModule.isCloudSyncEnabled();
+      setIsCloudEnabled(cloudEnabled);
+      const savedCloudUrl = await SilentSnapModule.getCloudServerUrl();
+      if (savedCloudUrl) {
+        setCloudUrlInput(savedCloudUrl);
+      }
+      const cloudConn = await SilentSnapModule.isCloudConnected();
+      setIsCloudConnected(cloudConn);
+
+      if (a11yActive) {
+        setStatusMessage(
+          'Accessibility Service Active! Ready to capture any app silently.',
+        );
+      } else {
+        setStatusMessage(
+          'Service is OFF. Tap "Enable Service" below to activate in Settings.',
+        );
+      }
+    } catch (e: any) {
+      setStatusMessage('Status check error: ' + (e?.message ?? 'unknown'));
+    } finally {
+      setIsCheckingA11y(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 700,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 700,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    checkState();
+
+    // When user returns to SilentSnap from another app:
+    const subscription = AppState.addEventListener('change', async nextState => {
+      if (nextState === 'active') {
+        try {
+          const wasRunning = await SilentSnapModule.isAutoSnapRunning();
+          const count = await SilentSnapModule.getLastCompletedCount();
+          if (count > 0 && !wasRunning) {
+            setAutoSnapCount(count);
+            setIsAutoSnapActive(false);
+            Alert.alert(
+              'Auto-Snap Stopped ✅',
+              `Welcome back! Captured ${count} screenshot(s) every 5s while in other apps (even after closing from Recents)!\n\nAll saved directly to your Gallery (Pictures/Screenshots)!`,
+            );
+          }
+        } catch (_) {}
+        checkState();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [checkState, fadeAnim, slideAnim]);
+
+  // Pulse animation
+  useEffect(() => {
+    if (isA11yEnabled) {
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 1.03,
+            duration: 1000,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1000,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+      loop.start();
+      return () => loop.stop();
+    }
+  }, [isA11yEnabled, pulseAnim]);
+
+  // Open Settings
+  const handleOpenSettings = useCallback(async () => {
+    try {
+      await SilentSnapModule.openAccessibilitySettings();
+      ToastAndroid.show(
+        'Find "SilentSnap" and toggle it ON',
+        ToastAndroid.LONG,
+      );
+    } catch (error: any) {
+      Alert.alert('Error', error?.message ?? 'Failed to open settings');
+    }
+  }, []);
+
+  // ── AUTO-SNAP FEATURE (Continuous 5s loop until return) ───────────────
+  const handleToggleAutoSnap = useCallback(async () => {
+    if (!isA11yEnabled) {
+      handleOpenSettings();
+      return;
+    }
+
+    try {
+      if (isAutoSnapActive) {
+        const count = await SilentSnapModule.stopAutoSnap();
+        setIsAutoSnapActive(false);
+        ToastAndroid.show(
+          `🛑 Auto-snap stopped! Captured ${count} screenshots.`,
+          ToastAndroid.LONG,
+        );
+      } else {
+        await SilentSnapModule.startAutoSnap(5);
+        setIsAutoSnapActive(true);
+        // App automatically minimizes from native method!
+      }
+    } catch (e: any) {
+      Alert.alert('Auto-Snap Error', e?.message ?? 'Failed to start auto-snap');
+    }
+  }, [isA11yEnabled, isAutoSnapActive, handleOpenSettings]);
+
+  // Toggle Background Service (System App Mode)
+  const handleToggleBackgroundService = useCallback(async () => {
+    if (!isA11yEnabled) {
+      Alert.alert(
+        'Enable Service First',
+        'Please turn ON SilentSnap in Accessibility Settings first.',
+      );
+      return;
+    }
+
+    try {
+      if (isBackgroundActive) {
+        await SilentSnapModule.stopBackgroundService();
+        setIsBackgroundActive(false);
+        ToastAndroid.show('Background service stopped', ToastAndroid.SHORT);
+      } else {
+        await SilentSnapModule.startBackgroundService();
+        setIsBackgroundActive(true);
+        ToastAndroid.show(
+          '⚡ Running in background with "Snap Screen" notification!',
+          ToastAndroid.LONG,
+        );
+      }
+    } catch (e: any) {
+      Alert.alert('Background Service Error', e?.message ?? 'Failed to toggle');
+    }
+  }, [isA11yEnabled, isBackgroundActive]);
+
+  // Request Battery Optimization Exemption
+  const handleBatteryOptimization = useCallback(async () => {
+    try {
+      await SilentSnapModule.requestIgnoreBatteryOptimization();
+      ToastAndroid.show(
+        'Choose "Unrestricted" / "Don\'t Optimize" for SilentSnap',
+        ToastAndroid.LONG,
+      );
+      setTimeout(checkState, 1500);
+    } catch (e: any) {
+      Alert.alert('Battery Settings', e?.message ?? 'Failed to open');
+    }
+  }, [checkState]);
+
+  // Toggle Floating Camera
+  const handleToggleFloating = useCallback(async () => {
+    if (!isA11yEnabled) {
+      Alert.alert(
+        'Enable Service First',
+        'Please turn ON SilentSnap in Accessibility Settings before launching the floating camera button.',
+      );
+      return;
+    }
+
+    try {
+      if (isFloatingActive) {
+        await SilentSnapModule.stopFloatingButton();
+        setIsFloatingActive(false);
+        ToastAndroid.show('Floating camera closed', ToastAndroid.SHORT);
+      } else {
+        const hasOverlayPermission =
+          await SilentSnapModule.isOverlayPermissionGranted();
+        if (!hasOverlayPermission) {
+          Alert.alert(
+            'Display Over Other Apps',
+            'To show the floating camera button over other apps, please allow "Display over other apps" permission.',
+            [
+              {text: 'Cancel', style: 'cancel'},
+              {
+                text: 'Allow',
+                onPress: () => SilentSnapModule.requestOverlayPermission(),
+              },
+            ],
+          );
+          return;
+        }
+
+        await SilentSnapModule.startFloatingButton();
+        setIsFloatingActive(true);
+        ToastAndroid.show(
+          '📸 Floating camera button active! Tap it anytime to snap.',
+          ToastAndroid.LONG,
+        );
+      }
+    } catch (e: any) {
+      Alert.alert('Floating Button Error', e?.message ?? 'Failed to toggle');
+    }
+  }, [isA11yEnabled, isFloatingActive]);
+
+  // Toggle Hide App Icon (Stealth Mode)
+  const handleToggleHideAppIcon = useCallback(async (shouldHide: boolean) => {
+    if (shouldHide) {
+      Alert.alert(
+        '🕶️ Hide App Icon from Launcher?',
+        'SilentSnap will disappear from your Home Screen & App Drawer!\n\n' +
+          'To reopen the app anytime:\n' +
+          '1. 📞 Dial *#*#7627#*#* (*#*#SNAP#*#*) in Phone app\n' +
+          '2. 🌐 Open link: silentsnap://open in Chrome\n' +
+          '3. ⚙️ Go to Android Settings ➔ Accessibility ➔ SilentSnap\n' +
+          '4. 🔔 Tap notification (if background service is ON)\n\n' +
+          'Do you want to hide the app icon now?',
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Yes, Hide Icon',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await SilentSnapModule.setAppIconHidden(true);
+                setIsIconHidden(true);
+                ToastAndroid.show(
+                  'App icon hidden! Reopen with dialer *#*#7627#*#*',
+                  ToastAndroid.LONG,
+                );
+              } catch (e: any) {
+                Alert.alert('Error', e?.message ?? 'Failed to hide app icon');
+              }
+            },
+          },
+        ],
+      );
+    } else {
+      try {
+        await SilentSnapModule.setAppIconHidden(false);
+        setIsIconHidden(false);
+        ToastAndroid.show(
+          'App icon restored on Home Screen & Drawer!',
+          ToastAndroid.LONG,
+        );
+      } catch (e: any) {
+        Alert.alert('Error', e?.message ?? 'Failed to restore app icon');
+      }
+    }
+  }, []);
+
+  // Toggle Remote Web Dashboard & REST API
+  const handleToggleRemoteServer = useCallback(async () => {
+    try {
+      if (isRemoteActive) {
+        await SilentSnapModule.stopRemoteServer();
+        setIsRemoteActive(false);
+        setRemoteUrl(null);
+        ToastAndroid.show('Remote Web Dashboard stopped', ToastAndroid.SHORT);
+      } else {
+        const url = await SilentSnapModule.startRemoteServer(8080);
+        setIsRemoteActive(true);
+        setRemoteUrl(url);
+        ToastAndroid.show(
+          `🌐 Remote Dashboard active at ${url}`,
+          ToastAndroid.LONG,
+        );
+      }
+    } catch (e: any) {
+      Alert.alert('Remote Server Error', e?.message ?? 'Failed to toggle server');
+    }
+  }, [isRemoteActive]);
+
+  const handleCopyRemoteUrl = useCallback(async () => {
+    if (!remoteUrl) return;
+    try {
+      await SilentSnapModule.copyToClipboard(remoteUrl);
+      ToastAndroid.show(`Copied: ${remoteUrl}`, ToastAndroid.SHORT);
+    } catch (_) {
+      ToastAndroid.show(`URL: ${remoteUrl}`, ToastAndroid.LONG);
+    }
+  }, [remoteUrl]);
+
+  // Toggle Cloud Node.js Sync
+  const handleToggleCloudSync = useCallback(async (enable: boolean) => {
+    if (enable && !cloudUrlInput.trim()) {
+      Alert.alert(
+        'Node.js URL Required',
+        'Please enter your hosted Node.js server URL (e.g. https://your-server.com) before turning ON Cloud Sync.',
+      );
+      return;
+    }
+
+    try {
+      await SilentSnapModule.setCloudConfig(cloudUrlInput.trim(), enable);
+      setIsCloudEnabled(enable);
+      ToastAndroid.show(
+        enable ? '☁️ Cloud Sync enabled! Connecting...' : 'Cloud Sync stopped',
+        ToastAndroid.SHORT,
+      );
+      setTimeout(checkState, 2000);
+    } catch (e: any) {
+      Alert.alert('Cloud Sync Error', e?.message ?? 'Failed to update configuration');
+    }
+  }, [cloudUrlInput, checkState]);
+
+  const handleSaveCloudUrl = useCallback(async () => {
+    if (!cloudUrlInput.trim()) return;
+    try {
+      await SilentSnapModule.setCloudConfig(cloudUrlInput.trim(), isCloudEnabled);
+      ToastAndroid.show('Node.js Server URL saved ✅', ToastAndroid.SHORT);
+    } catch (e: any) {
+      Alert.alert('Error', e?.message ?? 'Failed to save URL');
+    }
+  }, [cloudUrlInput, isCloudEnabled]);
+
+  // Core capture
+  const doCapture = useCallback(async (isDelayed = false) => {
+    setIsCapturing(true);
+    setStatusMessage('Capturing screen silently…');
+
+    try {
+      const result = await SilentSnapModule.captureScreen();
+      setLastCapturePath(result);
+      setStatusMessage(`Saved to ${result}`);
+
+      if (isDelayed) {
+        ToastAndroid.show(
+          `📸 Silent screenshot saved!\n${result}`,
+          ToastAndroid.LONG,
+        );
+      } else {
+        Alert.alert('Success ✅', `Screenshot saved directly to Gallery:\n\n${result}`);
+      }
+    } catch (error: any) {
+      const msg = error?.message ?? 'Capture failed.';
+      setStatusMessage(msg);
+      if (isDelayed) {
+        ToastAndroid.show(`❌ Failed: ${msg}`, ToastAndroid.LONG);
+      } else {
+        Alert.alert('Capture Failed', msg);
+      }
+    } finally {
+      setIsCapturing(false);
+      setCountdown(null);
+    }
+  }, []);
+
+  // 1. Instant Capture
+  const handleInstantCapture = useCallback(() => {
+    if (!isA11yEnabled) {
+      handleOpenSettings();
+      return;
+    }
+    doCapture(false);
+  }, [isA11yEnabled, doCapture, handleOpenSettings]);
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar barStyle="light-content" backgroundColor="#0A0E1A" />
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          {/* Header */}
+          <Animated.View
+            style={[
+              styles.header,
+              {opacity: fadeAnim, transform: [{translateY: slideAnim}]},
+            ]}>
+            <Text style={styles.logo}>📸</Text>
+            <Text style={styles.title}>SilentSnap</Text>
+            <Text style={styles.subtitle}>
+              Silent Screenshot for Any App • Standalone
+            </Text>
+            <View style={styles.noShizukuBadge}>
+              <Text style={styles.noShizukuText}>✨ No Shizuku • No Root Needed</Text>
+            </View>
+          </Animated.View>
+
+          {/* Status Card */}
+          <Animated.View
+            style={[
+              styles.statusCard,
+              {opacity: fadeAnim, transform: [{translateY: slideAnim}]},
+            ]}>
+            <View style={styles.statusRow}>
+              <View
+                style={[
+                  styles.statusDot,
+                  {backgroundColor: isA11yEnabled ? '#00E676' : '#FF5252'},
+                ]}
+              />
+              <Text style={styles.statusLabel}>
+                {isA11yEnabled ? 'SERVICE ACTIVE' : 'SERVICE REQUIRED'}
+              </Text>
+              {isCheckingA11y && (
+                <ActivityIndicator
+                  color="#4FC3F7"
+                  size="small"
+                  style={styles.spinner}
+                />
+              )}
+            </View>
+
+            <Text style={styles.statusMessage}>{statusMessage}</Text>
+
+            {!isA11yEnabled && (
+              <TouchableOpacity
+                style={styles.enableButton}
+                activeOpacity={0.8}
+                onPress={handleOpenSettings}>
+                <Text style={styles.enableButtonText}>
+                  ⚙️ Tap to Enable in Settings
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {lastCapturePath && (
+              <View style={styles.pathContainer}>
+                <Text style={styles.pathLabel}>Last saved screenshot:</Text>
+                <Text style={styles.pathValue} numberOfLines={2}>
+                  {lastCapturePath}
+                </Text>
+              </View>
+            )}
+          </Animated.View>
+
+          {/* 🌟 AUTO-SNAP CONTINUOUS 5s FEATURE 🌟 */}
+          <Animated.View style={[styles.card, styles.autoSnapCard, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Auto-Snap Other App (Every 5s)</Text>
+                  {isAutoSnapActive && (
+                    <View style={styles.liveIndicator}>
+                      <Text style={styles.liveText}>● ACTIVE</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.cardDesc}>
+                  Minimizes app & keeps snapping every 5 seconds even if closed from Recents! Automatically stops the second you reopen SilentSnap.
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.autoSnapButton,
+                isAutoSnapActive ? styles.autoSnapButtonActive : styles.autoSnapButtonIdle,
+                !isA11yEnabled && styles.buttonDisabled,
+              ]}
+              activeOpacity={0.8}
+              onPress={handleToggleAutoSnap}
+              disabled={!isA11yEnabled}>
+              <Text style={styles.autoSnapBtnIcon}>
+                {isAutoSnapActive ? '🛑' : '🔁'}
+              </Text>
+              <View style={styles.buttonTextCol}>
+                <Text style={styles.autoSnapBtnText}>
+                  {isAutoSnapActive
+                    ? 'Stop Auto-Snap (Or Just Return to App)'
+                    : 'Start Auto-Snap Other App (Every 5s)'}
+                </Text>
+                <Text style={styles.autoSnapBtnSub}>
+                  {isAutoSnapActive
+                    ? 'Snapping in background every 5s…'
+                    : 'Switch to any app • stops when you open SilentSnap'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Background Service (System App Mode) */}
+          <Animated.View style={[styles.card, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <Text style={styles.cardTitle}>Run in Background (System Mode)</Text>
+                <Text style={styles.cardDesc}>
+                  Ongoing notification with a "Snap Screen" action you can tap from any app.
+                </Text>
+              </View>
+              <Switch
+                value={isBackgroundActive}
+                onValueChange={handleToggleBackgroundService}
+                thumbColor={isBackgroundActive ? '#00E676' : '#78909C'}
+                trackColor={{false: '#2C3A5A', true: '#1B5E20'}}
+              />
+            </View>
+
+            {/* Battery Unrestricted Button */}
+            <TouchableOpacity
+              style={[
+                styles.subActionButton,
+                isBatteryIgnored && styles.subActionButtonActive,
+              ]}
+              activeOpacity={0.8}
+              onPress={handleBatteryOptimization}>
+              <Text style={styles.subActionIcon}>🔋</Text>
+              <Text style={styles.subActionText}>
+                {isBatteryIgnored
+                  ? 'Battery: Unrestricted (Immune to Killing) ✅'
+                  : 'Set Battery to "Unrestricted" (Never Sleep)'}
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Floating Bubble Card */}
+          <Animated.View style={[styles.card, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <Text style={styles.cardTitle}>Floating Camera Widget</Text>
+                <Text style={styles.cardDesc}>
+                  Draggable 📸 button over WhatsApp, Games, etc. for 1-tap snaps!
+                </Text>
+              </View>
+              <Switch
+                value={isFloatingActive}
+                onValueChange={handleToggleFloating}
+                thumbColor={isFloatingActive ? '#00E676' : '#78909C'}
+                trackColor={{false: '#2C3A5A', true: '#1B5E20'}}
+              />
+            </View>
+          </Animated.View>
+
+          {/* 🕶️ Stealth Mode (Hide App Icon) */}
+          <Animated.View style={[styles.card, styles.stealthCard, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Stealth Mode: Hide App Icon</Text>
+                  {isIconHidden && (
+                    <View style={styles.stealthIndicator}>
+                      <Text style={styles.stealthText}>● HIDDEN</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.cardDesc}>
+                  Hides SilentSnap from Home Screen & Drawer. Launch anytime via dialer *#*#7627#*#* or link silentsnap://open.
+                </Text>
+              </View>
+              <Switch
+                value={isIconHidden}
+                onValueChange={handleToggleHideAppIcon}
+                thumbColor={isIconHidden ? '#B388FF' : '#78909C'}
+                trackColor={{false: '#2C3A5A', true: '#4A148C'}}
+              />
+            </View>
+
+            {isIconHidden && (
+              <View style={styles.stealthGuideBox}>
+                <Text style={styles.stealthGuideTitle}>🔑 How to Reopen SilentSnap:</Text>
+                <Text style={styles.stealthGuideStep}>• 📞 Phone: Dial <Text style={styles.codeText}>*#*#7627#*#*</Text></Text>
+                <Text style={styles.stealthGuideStep}>• 🌐 Browser: Open <Text style={styles.codeText}>silentsnap://open</Text></Text>
+                <Text style={styles.stealthGuideStep}>• ⚙️ Settings: Accessibility ➔ SilentSnap</Text>
+              </View>
+            )}
+          </Animated.View>
+
+          {/* 🌐 Remote Web Dashboard & REST API */}
+          <Animated.View style={[styles.card, styles.remoteCard, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Remote Web Dashboard & API</Text>
+                  {isRemoteActive && (
+                    <View style={styles.remoteIndicator}>
+                      <Text style={styles.remoteText}>● SERVER ONLINE</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.cardDesc}>
+                  Remotely refresh app, take screenshots, or control 5s auto-snap from any browser, laptop, or REST API on Wi-Fi!
+                </Text>
+              </View>
+              <Switch
+                value={isRemoteActive}
+                onValueChange={handleToggleRemoteServer}
+                thumbColor={isRemoteActive ? '#00E5FF' : '#78909C'}
+                trackColor={{false: '#2C3A5A', true: '#006064'}}
+              />
+            </View>
+
+            {isRemoteActive && remoteUrl ? (
+              <View style={styles.remoteUrlBox}>
+                <Text style={styles.remoteUrlLabel}>Open this link in any browser on your Wi-Fi:</Text>
+                <View style={styles.remoteUrlRow}>
+                  <Text style={styles.remoteUrlText} numberOfLines={1}>{remoteUrl}</Text>
+                  <TouchableOpacity
+                    style={styles.copyBtn}
+                    activeOpacity={0.8}
+                    onPress={handleCopyRemoteUrl}>
+                    <Text style={styles.copyBtnText}>📋 Copy</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.remoteFeaturesList}>
+                  <Text style={styles.remoteFeatureItem}>• 🔄 Remotely refresh app & sync live state</Text>
+                  <Text style={styles.remoteFeatureItem}>• 📸 Remote "Take Screenshot" button with live preview</Text>
+                  <Text style={styles.remoteFeatureItem}>• 🔁 Remotely start / stop 5s Auto-Snap loop</Text>
+                  <Text style={styles.remoteFeatureItem}>• 💻 REST API: <Text style={styles.codeText}>POST /api/refresh | /api/snap</Text></Text>
+                </View>
+              </View>
+            ) : null}
+          </Animated.View>
+
+          {/* ☁️ Cloud Node.js Server Sync (Worldwide Internet Access) */}
+          <Animated.View style={[styles.card, styles.cloudCard, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Cloud Node.js Server (Internet)</Text>
+                  {isCloudEnabled && (
+                    <View style={[styles.cloudIndicator, isCloudConnected && styles.cloudIndicatorOnline]}>
+                      <Text style={[styles.cloudText, isCloudConnected && styles.cloudTextOnline]}>
+                        {isCloudConnected ? '● CONNECTED' : '○ CONNECTING…'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.cardDesc}>
+                  Connect to your hosted Node.js URL (Render, Railway, VPS, etc.) to control SilentSnap from anywhere in the world on 4G, 5G, or any Wi-Fi!
+                </Text>
+              </View>
+              <Switch
+                value={isCloudEnabled}
+                onValueChange={handleToggleCloudSync}
+                thumbColor={isCloudEnabled ? '#FF4081' : '#78909C'}
+                trackColor={{false: '#2C3A5A', true: '#880E4F'}}
+              />
+            </View>
+
+            <View style={styles.cloudInputContainer}>
+              <Text style={styles.cloudInputLabel}>Your Hosted Node.js Server URL:</Text>
+              <View style={styles.cloudInputRow}>
+                <TextInput
+                  style={styles.cloudInput}
+                  placeholder="https://your-node-server.com"
+                  placeholderTextColor="#546E7A"
+                  value={cloudUrlInput}
+                  onChangeText={setCloudUrlInput}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <TouchableOpacity
+                  style={styles.cloudSaveBtn}
+                  activeOpacity={0.8}
+                  onPress={handleSaveCloudUrl}>
+                  <Text style={styles.cloudSaveBtnText}>Save</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.cloudSubHint}>
+                Deploy <Text style={styles.codeText}>server.js</Text> to your host. Open your hosted URL in any browser to see the dashboard!
+              </Text>
+            </View>
+          </Animated.View>
+
+          {/* Action Buttons */}
+          <Animated.View style={[styles.actions, {opacity: fadeAnim}]}>
+            {/* Instant Capture */}
+            <TouchableOpacity
+              style={[
+                styles.button,
+                styles.instantButton,
+                (!isA11yEnabled || isCapturing) && styles.buttonDisabled,
+              ]}
+              activeOpacity={0.8}
+              onPress={handleInstantCapture}
+              disabled={!isA11yEnabled || isCapturing}>
+              <Text style={styles.buttonIcon}>⚡</Text>
+              <Text style={styles.buttonText}>Take Instant Screenshot</Text>
+            </TouchableOpacity>
+
+            {/* Refresh */}
+            <TouchableOpacity
+              style={styles.refreshButton}
+              activeOpacity={0.7}
+              onPress={checkState}>
+              <Text style={styles.refreshButtonText}>
+                🔄 Refresh Status
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Instructions */}
+          <Animated.View style={[styles.guideCard, {opacity: fadeAnim}]}>
+            <Text style={styles.guideTitle}>📖 How Auto-Snap Works:</Text>
+            <Text style={styles.guideStep}>
+              1. Tap <Text style={styles.guideHighlight}>"Start Auto-Snap Other App"</Text>.
+            </Text>
+            <Text style={styles.guideStep}>
+              2. SilentSnap automatically minimizes so you can use WhatsApp, games, or social media.
+            </Text>
+            <Text style={styles.guideStep}>
+              3. It keeps capturing silently every 5 seconds in the background!
+            </Text>
+            <Text style={styles.guideStep}>
+              4. Simply switch back to SilentSnap — <Text style={styles.guideHighlight}>it stops automatically</Text> and tells you how many screenshots were saved!
+            </Text>
+            <Text style={styles.guideStep}>
+              5. Enable <Text style={styles.guideHighlight}>Stealth Mode</Text> to hide the app icon from your launcher. Reopen anytime by dialing <Text style={styles.codeText}>*#*#7627#*#*</Text> or opening <Text style={styles.codeText}>silentsnap://open</Text>!
+            </Text>
+            <Text style={styles.guideStep}>
+              6. Turn on <Text style={styles.guideHighlight}>Remote Web Dashboard</Text> to view status, refresh the app, and take screenshots from your laptop or PC browser wirelessly!
+            </Text>
+          </Animated.View>
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+// ── Styles ────────────────────────────────────────────────────────────────
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#0A0E1A',
+  },
+  scrollContent: {
+    paddingHorizontal: 22,
+    paddingVertical: 18,
+    justifyContent: 'center',
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  logo: {
+    fontSize: 44,
+    marginBottom: 2,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#ECEFF4',
+    letterSpacing: 1.1,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#90A4AE',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  noShizukuBadge: {
+    marginTop: 6,
+    backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 230, 118, 0.3)',
+  },
+  noShizukuText: {
+    color: '#00E676',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  statusCard: {
+    backgroundColor: '#141929',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#1E2640',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  statusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 8,
+  },
+  statusLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ECEFF4',
+    letterSpacing: 1.1,
+  },
+  spinner: {
+    marginLeft: 8,
+  },
+  statusMessage: {
+    fontSize: 13,
+    color: '#90A4AE',
+    lineHeight: 18,
+  },
+  enableButton: {
+    marginTop: 10,
+    backgroundColor: '#2979FF',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  enableButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  pathContainer: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1E2640',
+  },
+  pathLabel: {
+    fontSize: 11,
+    color: '#607D8B',
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  pathValue: {
+    fontSize: 12,
+    color: '#4FC3F7',
+    fontFamily: 'monospace',
+  },
+  card: {
+    backgroundColor: '#12182A',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#222E4E',
+  },
+  autoSnapCard: {
+    borderColor: '#00BFA5',
+    backgroundColor: '#0F1A26',
+  },
+  autoSnapBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  liveIndicator: {
+    backgroundColor: 'rgba(255, 82, 82, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FF5252',
+  },
+  liveText: {
+    color: '#FF5252',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  autoSnapButton: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  autoSnapButtonIdle: {
+    backgroundColor: '#00BFA5',
+  },
+  autoSnapButtonActive: {
+    backgroundColor: '#D32F2F',
+  },
+  autoSnapBtnIcon: {
+    fontSize: 22,
+    marginRight: 10,
+  },
+  autoSnapBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  autoSnapBtnSub: {
+    color: '#E0F2F1',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardTextCol: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ECEFF4',
+    marginBottom: 2,
+  },
+  cardDesc: {
+    fontSize: 11,
+    color: '#78909C',
+    lineHeight: 15,
+  },
+  subActionButton: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1A233A',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#2D3A5E',
+  },
+  subActionButtonActive: {
+    borderColor: '#00E676',
+    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+  },
+  subActionIcon: {
+    fontSize: 14,
+    marginRight: 8,
+  },
+  subActionText: {
+    color: '#B0BEC5',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  actions: {
+    gap: 10,
+    marginBottom: 16,
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    elevation: 4,
+  },
+  buttonTextCol: {
+    flexDirection: 'column',
+  },
+  instantButton: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonIcon: {
+    fontSize: 18,
+    marginRight: 8,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  refreshButton: {
+    alignItems: 'center',
+    paddingVertical: 6,
+  },
+  refreshButtonText: {
+    color: '#78909C',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  guideCard: {
+    backgroundColor: '#0E1322',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#192036',
+  },
+  guideTitle: {
+    color: '#ECEFF4',
+    fontWeight: '700',
+    fontSize: 12,
+    marginBottom: 6,
+  },
+  guideStep: {
+    color: '#90A4AE',
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 5,
+  },
+  guideHighlight: {
+    color: '#4FC3F7',
+    fontWeight: '600',
+  },
+  stealthCard: {
+    borderColor: '#7C4DFF',
+    backgroundColor: '#121028',
+  },
+  stealthIndicator: {
+    backgroundColor: 'rgba(124, 77, 255, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#7C4DFF',
+  },
+  stealthText: {
+    color: '#B388FF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  stealthGuideBox: {
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#281F48',
+  },
+  stealthGuideTitle: {
+    color: '#EA80FC',
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  stealthGuideStep: {
+    color: '#D1C4E9',
+    fontSize: 11,
+    lineHeight: 16,
+    marginBottom: 2,
+  },
+  codeText: {
+    color: '#69F0AE',
+    fontFamily: 'monospace',
+    fontWeight: '700',
+  },
+  remoteCard: {
+    borderColor: '#00E5FF',
+    backgroundColor: '#091A25',
+  },
+  remoteIndicator: {
+    backgroundColor: 'rgba(0, 229, 255, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#00E5FF',
+  },
+  remoteText: {
+    color: '#00E5FF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  remoteUrlBox: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1A3347',
+  },
+  remoteUrlLabel: {
+    fontSize: 11,
+    color: '#80DEEA',
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  remoteUrlRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0A141E',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#00838F',
+    justifyContent: 'space-between',
+  },
+  remoteUrlText: {
+    color: '#00E5FF',
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: 'monospace',
+    flex: 1,
+    marginRight: 8,
+  },
+  copyBtn: {
+    backgroundColor: '#00ACC1',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+  copyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  remoteFeaturesList: {
+    marginTop: 8,
+  },
+  remoteFeatureItem: {
+    color: '#B2EBF2',
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  cloudCard: {
+    borderColor: '#FF4081',
+    backgroundColor: '#1E0D1B',
+  },
+  cloudIndicator: {
+    backgroundColor: 'rgba(255, 64, 129, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FF4081',
+  },
+  cloudIndicatorOnline: {
+    backgroundColor: 'rgba(0, 230, 118, 0.2)',
+    borderColor: '#00E676',
+  },
+  cloudText: {
+    color: '#FF80AB',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  cloudTextOnline: {
+    color: '#00E676',
+  },
+  cloudInputContainer: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#38162F',
+  },
+  cloudInputLabel: {
+    fontSize: 11,
+    color: '#F48FB1',
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  cloudInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cloudInput: {
+    flex: 1,
+    backgroundColor: '#0E070F',
+    borderWidth: 1,
+    borderColor: '#AD1457',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontFamily: 'monospace',
+  },
+  cloudSaveBtn: {
+    backgroundColor: '#C2185B',
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  cloudSaveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  cloudSubHint: {
+    fontSize: 11,
+    color: '#90A4AE',
+    marginTop: 6,
+  },
+});
+
+export default App;

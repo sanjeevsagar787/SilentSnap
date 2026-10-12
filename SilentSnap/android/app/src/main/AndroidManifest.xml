@@ -1,0 +1,131 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.QUICKBOOT_POWERON" />
+
+    <application
+      android:name=".MainApplication"
+      android:label="@string/app_name"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round"
+      android:allowBackup="false"
+      android:theme="@style/AppTheme"
+      android:usesCleartextTraffic="true"
+      android:supportsRtl="true">
+      <activity
+        android:name=".MainActivity"
+        android:label="@string/app_name"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:windowSoftInputMode="adjustResize"
+        android:exported="true">
+        <!-- Deep link to open the app anytime even if icon is hidden (silentsnap://open) -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="silentsnap" android:host="open" />
+        </intent-filter>
+      </activity>
+
+      <!-- Toggleable launcher icon alias (disabling this hides the app from launcher & drawer) -->
+      <activity-alias
+        android:name=".MainActivityAlias"
+        android:targetActivity=".MainActivity"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:enabled="true"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
+
+      <!-- Secret dialer code receiver (*#*#7627#*#* / *#*#SNAP#*#*) to launch when icon is hidden -->
+      <receiver
+        android:name=".SecretCodeReceiver"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.provider.Telephony.SECRET_CODE" />
+            <data android:scheme="android_secret_code" android:host="7627" />
+        </intent-filter>
+      </receiver>
+
+      <!-- Auto-Start on phone reboot / turn on -->
+      <receiver
+        android:name=".BootReceiver"
+        android:enabled="true"
+        android:exported="true">
+        <intent-filter android:priority="999">
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        </intent-filter>
+      </receiver>
+
+      <!-- Accessibility Service for taking silent screenshots without Shizuku -->
+      <service
+          android:name=".SilentSnapAccessibilityService"
+          android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+          android:exported="true">
+          <intent-filter>
+              <action android:name="android.accessibilityservice.AccessibilityService" />
+          </intent-filter>
+          <meta-data
+              android:name="android.accessibilityservice"
+              android:resource="@xml/accessibility_service_config" />
+      </service>
+
+      <!-- Floating camera button service for 1-tap capture over other apps -->
+      <service
+          android:name=".FloatingCaptureService"
+          android:exported="false" />
+
+      <!-- Persistent background service with ongoing notification -->
+      <service
+          android:name=".BackgroundCaptureService"
+          android:foregroundServiceType="specialUse"
+          android:exported="false">
+          <property
+              android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+              android:value="Silent background screenshot service" />
+      </service>
+
+      <!-- BroadcastReceiver for Notification "Snap Screen" action -->
+      <receiver
+          android:name=".ScreenshotActionReceiver"
+          android:exported="false">
+          <intent-filter>
+              <action android:name="com.silentsnap.ACTION_SNAP_NOW" />
+          </intent-filter>
+      </receiver>
+
+      <!-- Android Quick Settings Tile for instant notification shade capture -->
+      <service
+          android:name=".SilentSnapTileService"
+          android:icon="@mipmap/ic_launcher"
+          android:label="SilentSnap"
+          android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+          android:exported="true">
+          <intent-filter>
+              <action android:name="android.service.quicksettings.action.QS_TILE" />
+          </intent-filter>
+      </service>
+    </application>
+</manifest>
+

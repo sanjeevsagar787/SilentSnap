@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">SilentSnap</string>
+    <string name="accessibility_service_description">SilentSnap uses Accessibility Service to take silent screenshots of the screen without recording popups or Shizuku.</string>
+</resources>

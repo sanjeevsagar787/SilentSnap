@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SilentSnap Cloud Control Center</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0A0E1A;
+      color: #ECEFF4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #1E2640;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { font-size: 36px; }
+    .brand-title { font-size: 24px; font-weight: 800; }
+    .brand-sub { font-size: 13px; color: #90A4AE; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 82, 82, 0.15);
+      color: #FF5252;
+      border: 1px solid rgba(255, 82, 82, 0.3);
+    }
+    .badge.online {
+      background: rgba(0, 230, 118, 0.15);
+      color: #00E676;
+      border: 1px solid rgba(0, 230, 118, 0.3);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #12182A;
+      border: 1px solid #1E2640;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card-label { font-size: 11px; text-transform: uppercase; color: #78909C; font-weight: 700; letter-spacing: 1px; }
+    .card-value { font-size: 18px; font-weight: 700; margin-top: 6px; color: #FFFFFF; }
+    .card-value.active { color: #00E676; }
+    .card-value.warn { color: #FF9800; }
+    .card-value.danger { color: #FF5252; }
+    .card-sub { font-size: 12px; color: #90A4AE; margin-top: 4px; }
+    
+    .actions-panel {
+      background: #141B30;
+      border: 1px solid #232E50;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .button-group { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      background: #2563EB;
+      color: #FFFFFF;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button.btn-refresh { background: #3B82F6; }
+    button.btn-snap { background: #10B981; }
+    button.btn-autosnap { background: #8B5CF6; }
+    button.btn-stop { background: #EF4444; }
+    button.btn-sync { background: #00BFA5; }
+    button.btn-del-phone { background: #FF6D00; }
+    button.btn-del-server { background: #C62828; }
+
+    .vault-section {
+      background: #12182A;
+      border: 1px solid #1E2640;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .img-card {
+      background: #0A0E1A;
+      border: 1px solid #232E50;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s;
+    }
+    .img-card:hover { transform: translateY(-2px); border-color: #384A74; }
+    .img-thumb-wrap {
+      width: 100%;
+      height: 160px;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .img-thumb {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: cover;
+    }
+    .img-info {
+      padding: 10px 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .img-name { font-size: 11px; font-weight: 700; color: #ECEFF4; word-break: break-all; margin-bottom: 2px; }
+    .img-meta { font-size: 10px; color: #90A4AE; }
+    .img-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .img-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      padding: 40px;
+      text-align: center;
+      color: #90A4AE;
+      font-size: 14px;
+      grid-column: 1 / -1;
+    }
+
+    /* Modal Viewer */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      max-width: 90%;
+      max-height: 90vh;
+      border-radius: 10px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    }
+    .modal-close {
+      position: absolute;
+      top: 20px; right: 24px;
+      font-size: 32px;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      background: #10B981;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s ease;
+      pointer-events: none;
+      z-index: 300;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="brand-icon">☁️</span>
+        <div>
+          <div class="brand-title">SilentSnap Cloud Control Center</div>
+          <div class="brand-sub">Worldwide Remote Control • Private Image Storage</div>
+        </div>
+      </div>
+      <div class="badge" id="connBadge">● Checking Status…</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-label">Accessibility Engine</div>
+        <div class="card-value" id="valA11y">Checking…</div>
+        <div class="card-sub">Core screenshot engine</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Auto-Snap (5s Loop)</div>
+        <div class="card-value" id="valAutoSnap">Checking…</div>
+        <div class="card-sub" id="subAutoSnap">0 captures</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Phone Private Storage</div>
+        <div class="card-value" id="valPhoneStorage">0 Images</div>
+        <div class="card-sub" id="subPhoneStorage">Hidden from Gallery</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Server Storage Vault</div>
+        <div class="card-value" id="valServerStorage">0 Images</div>
+        <div class="card-sub" id="subServerStorage">Saved in private_storage/</div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="actions-panel">
+      <div class="panel-title">⚡ Remote Internet Controls (Worldwide 4G/5G/Wi-Fi)</div>
+      <div class="button-group">
+        <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
+        <button class="btn-sync" id="btnSync" onclick="syncAllFromPhone()">🔄 Sync All Images from Phone</button>
+        <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
+        <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
+        <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
+        <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
+          <button style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥 Download APK to Phone</button>
+        </a>
+      </div>
+    </div>
+
+    <!-- Latest Screen Capture Live View -->
+    <div class="vault-section" id="liveSection">
+      <div class="panel-title">
+        <span>📸 Latest Screen Capture (Live View)</span>
+        <div style="display:flex; gap:8px;">
+          <a id="liveDownloadBtn" href="/api/screenshot/latest" download="latest_screenshot.png" style="text-decoration:none;">
+            <button style="padding:6px 14px; font-size:12px; background:#2563EB;">⬇️ Download Original</button>
+          </a>
+          <button style="padding:6px 14px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">⚡ Snap Again</button>
+        </div>
+      </div>
+      <div style="text-align:center; padding:16px; background:#070A12; border-radius:12px; border:1px solid #1E2640;">
+        <img id="liveImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="max-height:460px; max-width:100%; border-radius:8px; cursor:pointer; box-shadow:0 8px 30px rgba(0,0,0,0.6);" onclick="openModal(this.src)" onerror="this.style.display='none'; document.getElementById('noLiveMsg').style.display='block';" onload="this.style.display='inline-block'; document.getElementById('noLiveMsg').style.display='none';" />
+        <div id="noLiveMsg" style="display:none; padding:40px 20px; color:#90A4AE; font-size:14px;">
+          No screenshot taken yet. Tap <b>"📸 Take Remote Screenshot"</b> above to capture your phone's screen instantly!
+        </div>
+        <div id="liveMeta" style="font-size:12px; color:#78909C; margin-top:10px;">🔍 Click image above to view full-screen lightbox</div>
+      </div>
+    </div>
+
+    <!-- Private Storage & Gallery -->
+    <div class="vault-section">
+      <div class="panel-title">
+        <span>📁 Private Folder Vault Gallery (<span id="galleryCount">0</span> images)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="syncAllFromPhone()">🔄 Sync All from Phone</button>
+          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹 Delete on Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️ Delete All on Server</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div class="gallery-grid" id="galleryGrid">
+        <div class="empty-state">Loading private storage images…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imageModal" class="modal" onclick="closeModal()">
+    <span class="modal-close">&times;</span>
+    <img id="modalImg" class="modal-content" src="" alt="Full Resolution Image" />
+  </div>
+
+  <div id="toast" class="toast">Action completed!</div>
+
+  <script>
+    let lastKnownServerCount = -1;
+    let lastKnownScreenshot = '';
+
+    function refreshLiveImg() {
+      const liveImg = document.getElementById('liveImg');
+      if (liveImg) {
+        liveImg.src = '/api/screenshot/latest?t=' + Date.now();
+      }
+    }
+
+    function showToast(msg, isError) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.background = isError ? '#EF4444' : '#10B981';
+      t.classList.add('show');
+      setTimeout(function() {
+        t.classList.remove('show');
+      }, 3500);
+    }
+
+    function openModal(url) {
+      document.getElementById('modalImg').src = url;
+      document.getElementById('imageModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('imageModal').classList.remove('show');
+    }
+
+    async function sendCmd(action) {
+      try {
+        const res = await fetch('/api/cmd/' + action, { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || 'Command sent! Waiting for phone…', false);
+
+        // Aggressively poll to update live view and gallery as soon as phone uploads
+        let pollAttempts = 0;
+        const quickPoll = setInterval(async function() {
+          pollAttempts++;
+          try {
+            const r = await fetch('/api/status');
+            const d = await r.json();
+            updateUI(d);
+          } catch (_) {}
+          if (pollAttempts >= 8) {
+            clearInterval(quickPoll);
+          }
+        }, 1500);
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function syncAllFromPhone() {
+      showToast('Instructing phone to sync all private captures… 🔄', false);
+      await sendCmd('sync_all');
+    }
+
+    async function deletePhoneImages() {
+      if (!confirm('Are you sure you want to delete all stored screenshots from the phone?\nThis will clear the phone private storage completely.')) {
+        return;
+      }
+      showToast('Sending delete command to phone… 🧹', false);
+      await sendCmd('delete_phone_images');
+      setTimeout(async function() {
+        try {
+          const r = await fetch('/api/status');
+          const d = await r.json();
+          updateUI(d);
+        } catch (_) {}
+      }, 3500);
+    }
+
+    async function deleteSingleImage(filename) {
+      if (!confirm('Delete ' + filename + ' from server storage?')) return;
+      try {
+        const res = await fetch('/api/image/' + encodeURIComponent(filename), { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'Image deleted', false);
+        loadGallery();
+        refreshLiveImg();
+      } catch (e) {
+        showToast('Delete error: ' + e.message, true);
+      }
+    }
+
+    async function deleteAllServerImages() {
+      if (!confirm('Delete ALL images saved on the server?\nThis cannot be undone!')) return;
+      try {
+        const res = await fetch('/api/images/all', { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'All server images deleted', false);
+        loadGallery();
+        refreshLiveImg();
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function loadGallery() {
+      try {
+        const res = await fetch('/api/images');
+        const data = await res.json();
+        const grid = document.getElementById('galleryGrid');
+        document.getElementById('galleryCount').innerText = data.count || 0;
+        document.getElementById('valServerStorage').innerText = (data.count || 0) + ' Images';
+
+        if (!data.images || data.images.length === 0) {
+          grid.innerHTML = '<div class="empty-state">No images stored yet. Tap "📸 Take Remote Screenshot" or "🔄 Sync All from Phone"!</div>';
+          return;
+        }
+
+        let html = '';
+        for (let i = 0; i < data.images.length; i++) {
+          const img = data.images[i];
+          html += '<div class="img-card">';
+          html += '  <div class="img-thumb-wrap" onclick="openModal(\'' + img.url + '\')">';
+          html += '    <img class="img-thumb" src="' + img.url + '" alt="' + img.filename + '" loading="lazy" />';
+          html += '  </div>';
+          html += '  <div class="img-info">';
+          html += '    <div>';
+          html += '      <div class="img-name">' + img.filename + '</div>';
+          html += '      <div class="img-meta">' + img.time + ' • ' + img.size + '</div>';
+          html += '    </div>';
+          html += '    <div class="img-btn-row">';
+          html += '      <a href="' + img.url + '" download="' + img.filename + '" style="flex:1; text-decoration:none;">';
+          html += '        <button class="img-btn" style="background:#2563EB; width:100%;">⬇️ Save</button>';
+          html += '      </a>';
+          html += '      <button class="img-btn" style="background:#EF4444;" onclick="deleteSingleImage(\'' + img.filename + '\')">🗑️ Del</button>';
+          html += '    </div>';
+          html += '  </div>';
+          html += '</div>';
+        }
+        grid.innerHTML = html;
+      } catch (e) {
+        console.error('Failed to load gallery', e);
+      }
+    }
+
+    function updateUI(data) {
+      if (!data) return;
+
+      // Auto-refresh Live Preview and Gallery whenever a new screenshot arrives
+      if (data.lastSavedScreenshot && data.lastSavedScreenshot !== lastKnownScreenshot) {
+        lastKnownScreenshot = data.lastSavedScreenshot;
+        refreshLiveImg();
+        loadGallery();
+      }
+
+      if (data.serverStorageImagesCount !== lastKnownServerCount) {
+        lastKnownServerCount = data.serverStorageImagesCount;
+        loadGallery();
+        refreshLiveImg();
+      }
+
+      const badge = document.getElementById('connBadge');
+      if (badge) {
+        if (data.online) {
+          badge.innerText = '● Phone Online (' + (data.secondsSinceLastSeen != null ? data.secondsSinceLastSeen : 0) + 's ago)';
+          badge.className = 'badge online';
+        } else {
+          const sec = data.secondsSinceLastSeen != null ? ' (' + data.secondsSinceLastSeen + 's ago)' : '';
+          badge.innerText = '● Phone Offline' + sec;
+          badge.className = 'badge';
+        }
+      }
+
+      const a11yEl = document.getElementById('valA11y');
+      if (a11yEl) {
+        a11yEl.innerText = data.accessibilityActive ? 'ACTIVE ✅' : 'DISABLED ❌';
+        a11yEl.className = 'card-value ' + (data.accessibilityActive ? 'active' : 'danger');
+      }
+
+      const autoEl = document.getElementById('valAutoSnap');
+      if (autoEl) {
+        autoEl.innerText = data.isAutoSnapRunning ? 'RUNNING 🔁' : 'IDLE';
+        autoEl.className = 'card-value ' + (data.isAutoSnapRunning ? 'warn' : '');
+      }
+
+      const subAuto = document.getElementById('subAutoSnap');
+      if (subAuto) {
+        subAuto.innerText = (data.autoSnapCount || 0) + ' captures';
+      }
+
+      const phoneStoreEl = document.getElementById('valPhoneStorage');
+      if (phoneStoreEl) {
+        phoneStoreEl.innerText = (data.phonePrivateImagesCount || 0) + ' Images';
+      }
+
+      const serverStoreEl = document.getElementById('valServerStorage');
+      if (serverStoreEl) {
+        serverStoreEl.innerText = (data.serverStorageImagesCount || 0) + ' Images';
+      }
+    }
+
+    // Auto poll status every 3 seconds
+    setInterval(async function() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        updateUI(data);
+      } catch (_) {}
+    }, 3000);
+
+    // Initial load
+    fetch('/api/status').then(r => r.json()).then(updateUI).catch(function() {});
+    loadGallery();
+  </script>
+</body>
+</html>

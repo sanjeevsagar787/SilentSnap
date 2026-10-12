@@ -1,0 +1,67 @@
+# ==========================================
+# SilentSnap Root .gitignore
+# ==========================================
+
+# Binaries & APK / AAB artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Node dependencies
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Backend private storage & captures
+private_storage/
+backend/private_storage/
+backend/private_storage/*
+!backend/private_storage/.gitkeep
+*.png.tmp
+
+# Android build outputs & caches
+build/
+**/build/
+.gradle/
+**/.gradle/
+.cxx/
+**/.cxx/
+local.properties
+**/local.properties
+*.iml
+**/*.iml
+*.hprof
+.kotlin/
+**/.kotlin/
+
+# IDE & Editor files
+.idea/
+**/.idea/
+.vscode/
+**/.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Signing keys & Secrets (protect your keystore and tokens)
+*.keystore
+!debug.keystore
+*.jks
+.env
+.env.*
+!.env.example
+
+# Metro / React Native cache
+.metro-health-check*
+*.jsbundle
+/coverage/
+
+# AI / System working directories
+.agents/
+.gemini/

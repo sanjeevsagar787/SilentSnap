@@ -1,0 +1,258 @@
+package com.silentsnap
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Log
+import android.view.Display
+import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Accessibility Service providing silent, permission-prompt-free screenshots
+ * using Android's native takeScreenshot() API (Android 11+).
+ *
+ * Runs as a system-bound service that remains alive even when the app is
+ * swiped away from recent apps (multitasking screen).
+ */
+class SilentSnapAccessibilityService : AccessibilityService() {
+
+    companion object {
+        private const val TAG = "SilentSnapA11y"
+        var instance: SilentSnapAccessibilityService? = null
+            private set
+
+        val isServiceRunning: Boolean
+            get() = instance != null
+
+        var isAutoSnapRunning: Boolean = false
+            private set
+        var autoSnapCount: Int = 0
+            private set
+        var lastCompletedCount: Int = 0
+            private set
+        var lastSavedPath: String? = null
+    }
+
+    private var autoSnapIntervalMs: Long = 5000L
+    private val autoSnapHandler = Handler(Looper.getMainLooper())
+
+    private val autoSnapRunnable = object : Runnable {
+        override fun run() {
+            if (!isAutoSnapRunning) return
+
+            takeSilentScreenshot { success, path, error ->
+                if (success) {
+                    autoSnapCount++
+                    Toast.makeText(
+                        applicationContext,
+                        "📸 Auto-snap #$autoSnapCount saved!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    BackgroundCaptureService.updateNotification(applicationContext, true, autoSnapCount)
+                }
+            }
+
+            if (isAutoSnapRunning) {
+                autoSnapHandler.postDelayed(this, autoSnapIntervalMs)
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        Log.i(TAG, "SilentSnapAccessibilityService connected")
+        try {
+            CloudSyncManager.start(applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start CloudSyncManager in onServiceConnected", e)
+        }
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        isAutoSnapRunning = false
+        autoSnapHandler.removeCallbacks(autoSnapRunnable)
+        Log.i(TAG, "SilentSnapAccessibilityService unbound")
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        instance = null
+        isAutoSnapRunning = false
+        autoSnapHandler.removeCallbacks(autoSnapRunnable)
+        Log.i(TAG, "SilentSnapAccessibilityService destroyed")
+        super.onDestroy()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // We do not intercept user events
+    }
+
+    override fun onInterrupt() {
+        Log.w(TAG, "SilentSnapAccessibilityService interrupted")
+    }
+
+    /**
+     * Starts continuous auto-snap loop. Continues even if the user swipes SilentSnap away from Recents!
+     */
+    fun startAutoSnap(intervalSeconds: Int) {
+        autoSnapCount = 0
+        lastCompletedCount = 0
+        autoSnapIntervalMs = intervalSeconds.coerceAtLeast(2) * 1000L
+        isAutoSnapRunning = true
+
+        autoSnapHandler.removeCallbacks(autoSnapRunnable)
+        autoSnapHandler.postDelayed(autoSnapRunnable, autoSnapIntervalMs)
+
+        // Start Foreground Service so Android never kills the process even if cleared from Recents
+        val bgIntent = Intent(applicationContext, BackgroundCaptureService::class.java)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                applicationContext.startForegroundService(bgIntent)
+            } else {
+                applicationContext.startService(bgIntent)
+            }
+            BackgroundCaptureService.updateNotification(applicationContext, true, 0)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start background foreground service", e)
+        }
+    }
+
+    /**
+     * Stops continuous auto-snap loop and returns the total captured count.
+     */
+    fun stopAutoSnap(): Int {
+        val count = autoSnapCount
+        lastCompletedCount = count
+        isAutoSnapRunning = false
+        autoSnapHandler.removeCallbacks(autoSnapRunnable)
+
+        // Restore normal notification
+        if (BackgroundCaptureService.isRunning) {
+            BackgroundCaptureService.updateNotification(applicationContext, false, 0)
+        }
+        return count
+    }
+
+    /**
+     * Saves bitmap strictly into the app's internal private folder (PrivateCaptures/.nomedia)
+     * and internal cache. Completely isolated from Android MediaStore, Google Photos,
+     * and Samsung Gallery. Never scanned by MediaScanner.
+     */
+    private fun saveBitmap(bitmap: Bitmap, customPath: String?): String {
+        // 1. Save to internal app cache (for immediate network upload)
+        val cacheFile = File(applicationContext.cacheDir, "latest_screenshot.png")
+        try {
+            FileOutputStream(cacheFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
+                out.flush()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write cache screenshot", e)
+        }
+
+        // 2. Save directly into app's PRIVATE hidden folder (PrivateCaptures/.nomedia)
+        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val fileName = "snap_$timeStamp.png"
+        val privateDir = CloudSyncManager.getPrivateFolder(applicationContext)
+        val privateFile = File(privateDir, fileName)
+
+        try {
+            FileOutputStream(privateFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
+                out.flush()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write private screenshot", e)
+        }
+
+        Log.i(TAG, "Saved screenshot strictly to PRIVATE vault (hidden from Gallery): ${privateFile.name}")
+        return "PrivateVault/${privateFile.name}"
+    }
+
+    /**
+     * Captures the screen silently without any system dialogs or notifications.
+     */
+    fun takeSilentScreenshot(
+        customPath: String? = null,
+        onComplete: (success: Boolean, savedPath: String?, errorMessage: String?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onComplete(false, null, "Accessibility screenshot requires Android 11 (API 30) or newer")
+            return
+        }
+
+        val mainExecutor = ContextCompat.getMainExecutor(this)
+        takeScreenshot(
+            Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : TakeScreenshotCallback {
+                override fun onSuccess(screenshotResult: ScreenshotResult) {
+                    Thread {
+                        var hardwareBuffer: android.hardware.HardwareBuffer? = null
+                        var hwBitmap: Bitmap? = null
+                        var swBitmap: Bitmap? = null
+                        try {
+                            hardwareBuffer = screenshotResult.hardwareBuffer
+                            val colorSpace = screenshotResult.colorSpace
+                            hwBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                            if (hwBitmap == null) {
+                                Handler(Looper.getMainLooper()).post {
+                                    onComplete(false, null, "Failed to wrap hardware buffer to bitmap")
+                                }
+                                return@Thread
+                            }
+
+                            swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            hardwareBuffer.close()
+                            hardwareBuffer = null
+                            hwBitmap.recycle()
+                            hwBitmap = null
+
+                            val savedPath = saveBitmap(swBitmap, customPath)
+                            lastSavedPath = savedPath
+
+                            Handler(Looper.getMainLooper()).post {
+                                onComplete(true, savedPath, null)
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error saving screenshot", e)
+                            Handler(Looper.getMainLooper()).post {
+                                onComplete(false, null, e.message ?: "Failed to save screenshot")
+                            }
+                        } finally {
+                            try { hardwareBuffer?.close() } catch (_: Exception) {}
+                            try { hwBitmap?.recycle() } catch (_: Exception) {}
+                            try { swBitmap?.recycle() } catch (_: Exception) {}
+                        }
+                    }.start()
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    val error = when (errorCode) {
+                        AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR -> "Internal Android error"
+                        AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Screenshots taken too rapidly"
+                        AccessibilityService.ERROR_TAKE_SCREENSHOT_INVALID_DISPLAY -> "Invalid display"
+                        else -> "Screenshot failed (code: $errorCode)"
+                    }
+                    onComplete(false, null, error)
+                }
+            }
+        )
+    }
+}
