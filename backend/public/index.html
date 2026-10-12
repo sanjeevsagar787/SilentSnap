@@ -5,49 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SilentSnap Cloud Control Center</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #0A0E1A;
-      color: #ECEFF4;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding: 24px;
-      line-height: 1.5;
-    }
-    .container { max-width: 1000px; margin: 0 auto; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0A0E1A; color: #E2E8F0; min-height: 100vh; padding: 24px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 20px;
-      border-bottom: 1px solid #1E2640;
       margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #1E2640;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 16px;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon { font-size: 36px; }
-    .brand-title { font-size: 24px; font-weight: 800; }
-    .brand-sub { font-size: 13px; color: #90A4AE; }
+    .brand-icon { font-size: 32px; }
+    .brand-title { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #60A5FA, #A78BFA); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .brand-sub { font-size: 13px; color: #94A3B8; }
+    
     .badge {
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: #374151;
+      color: #9CA3AF;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 700;
-      background: rgba(255, 82, 82, 0.15);
-      color: #FF5252;
-      border: 1px solid rgba(255, 82, 82, 0.3);
     }
-    .badge.online {
-      background: rgba(0, 230, 118, 0.15);
-      color: #00E676;
-      border: 1px solid rgba(0, 230, 118, 0.3);
-    }
+    .badge.online { background: #065F46; color: #34D399; }
+    .badge.live { background: #991B1B; color: #F87171; animation: pulse 1.2s infinite; }
+    
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 16px;
       margin-bottom: 24px;
     }
@@ -96,6 +91,7 @@
     button.btn-sync { background: #00BFA5; }
     button.btn-del-phone { background: #FF6D00; }
     button.btn-del-server { background: #C62828; }
+    button.btn-meeting { background: #EC4899; }
 
     .vault-section {
       background: #12182A;
@@ -119,11 +115,11 @@
       flex-direction: column;
       transition: transform 0.2s;
     }
-    .img-card:hover { transform: translateY(-2px); border-color: #384A74; }
+    .img-card:hover { transform: translateY(-3px); }
     .img-thumb-wrap {
       width: 100%;
-      height: 160px;
-      background: #000;
+      height: 180px;
+      background: #000000;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -133,72 +129,123 @@
     .img-thumb {
       max-width: 100%;
       max-height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .img-info {
-      padding: 10px 12px;
-      flex: 1;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      flex-grow: 1;
+      gap: 10px;
     }
-    .img-name { font-size: 11px; font-weight: 700; color: #ECEFF4; word-break: break-all; margin-bottom: 2px; }
-    .img-meta { font-size: 10px; color: #90A4AE; }
-    .img-btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .img-name { font-size: 13px; font-weight: 700; color: #E2E8F0; word-break: break-all; }
+    .img-meta { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+    .img-btn-row { display: flex; gap: 8px; }
     .img-btn {
       padding: 6px 12px;
+      font-size: 11px;
       border-radius: 6px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    /* Meeting Card Styles */
+    .meeting-card {
+      background: #0B101E;
+      border: 1px solid #1F293D;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .meeting-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .meeting-title { font-size: 15px; font-weight: 700; color: #F1F5F9; }
+    .meeting-time { font-size: 12px; color: #94A3B8; }
+    .meeting-duration {
       font-size: 11px;
       font-weight: 700;
-      border: none;
-      cursor: pointer;
+      background: #1E293B;
+      color: #38BDF8;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #334155;
     }
-
-    .empty-state {
-      padding: 40px;
-      text-align: center;
-      color: #90A4AE;
-      font-size: 14px;
-      grid-column: 1 / -1;
+    .summary-box {
+      background: #101626;
+      border-left: 3px solid #3B82F6;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #E2E8F0;
+      line-height: 1.5;
     }
+    .pill-group { display: flex; flex-direction: column; gap: 6px; }
+    .pill-item {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      line-height: 1.4;
+    }
+    .pill-action { background: rgba(16, 185, 129, 0.12); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .pill-key { background: rgba(139, 92, 246, 0.12); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.3); }
+    .pill-question { background: rgba(245, 158, 11, 0.12); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.3); }
 
-    /* Modal Viewer */
     .modal {
       display: none;
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.92);
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.9);
       z-index: 200;
-      align-items: center;
       justify-content: center;
+      align-items: center;
       padding: 20px;
     }
     .modal.show { display: flex; }
     .modal-content {
-      max-width: 90%;
+      max-width: 90vw;
       max-height: 90vh;
-      border-radius: 10px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      border-radius: 8px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.8);
+      object-fit: contain;
     }
     .modal-close {
       position: absolute;
-      top: 20px; right: 24px;
+      top: 20px;
+      right: 20px;
+      color: #FFF;
       font-size: 32px;
-      color: #fff;
       cursor: pointer;
+      font-weight: bold;
     }
-
+    .empty-state {
+      padding: 40px 20px;
+      text-align: center;
+      color: #64748B;
+      font-size: 14px;
+      grid-column: 1 / -1;
+    }
     .toast {
       position: fixed;
       bottom: 24px;
       right: 24px;
       padding: 12px 20px;
-      border-radius: 10px;
       background: #10B981;
-      color: #FFFFFF;
-      font-weight: 700;
+      color: #FFF;
+      border-radius: 10px;
+      font-weight: 600;
       font-size: 13px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
       opacity: 0;
       transform: translateY(20px);
       transition: all 0.3s ease;
@@ -206,6 +253,12 @@
       z-index: 300;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.35; }
+      100% { opacity: 1; }
+    }
   </style>
 </head>
 <body>
@@ -215,7 +268,7 @@
         <span class="brand-icon">☁️</span>
         <div>
           <div class="brand-title">SilentSnap Cloud Control Center</div>
-          <div class="brand-sub">Worldwide Remote Control • Private Image Storage</div>
+          <div class="brand-sub">Worldwide Remote Control • Private Image & Meeting Vault</div>
         </div>
       </div>
       <div class="badge" id="connBadge">● Checking Status…</div>
@@ -242,6 +295,16 @@
         <div class="card-value" id="valServerStorage">0 Images</div>
         <div class="card-sub" id="subServerStorage">Saved in private_storage/</div>
       </div>
+      <div class="card">
+        <div class="card-label">Meeting Voice Notes</div>
+        <div class="card-value" id="valMeetings">0 Notes</div>
+        <div class="card-sub" id="subMeetings">Pure Offline On-Device AI</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Meeting / Call State</div>
+        <div class="card-value" id="valMeetingState">IDLE ⏸️</div>
+        <div class="card-sub" id="subMeetingState">Waiting for call/meeting</div>
+      </div>
     </div>
 
     <!-- Quick Actions -->
@@ -249,13 +312,50 @@
       <div class="panel-title">⚡ Remote Internet Controls (Worldwide 4G/5G/Wi-Fi)</div>
       <div class="button-group">
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
-        <button class="btn-sync" id="btnSync" onclick="syncAllFromPhone()">🔄 Sync All Images from Phone</button>
+        <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
+        <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
+        <button class="btn-sync" onclick="sendCmd('meeting_sync_all')">🔄 Sync Meeting Notes</button>
+        <button class="btn-sync" id="btnSync" onclick="syncAllFromPhone()">🔄 Sync All Images</button>
         <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
         <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
         <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
         <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
           <button style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥 Download APK to Phone</button>
         </a>
+      </div>
+    </div>
+
+    <!-- Live Recording Banner -->
+    <div id="liveMeetingBanner" style="display:none; padding:16px; margin-bottom:24px; background:rgba(239, 68, 68, 0.12); border:1px solid #EF4444; border-radius:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="display:inline-block; width:12px; height:12px; background:#EF4444; border-radius:50%; animation:pulse 1.2s infinite;"></span>
+          <b style="color:#FCA5A5; font-size:14px; text-transform:uppercase;">LIVE MEETING / CALL TRANSCRIBING IN PROGRESS</b>
+          <span id="liveMeetingTimer" style="font-family:monospace; background:#7F1D1D; padding:3px 10px; border-radius:6px; font-size:12px; color:#FEE2E2; font-weight:700;">00:00</span>
+        </div>
+        <button class="btn-stop" style="padding:6px 14px; font-size:12px;" onclick="sendCmd('meeting_stop')">⏹️ Stop & Save Notes</button>
+      </div>
+      <div style="font-size:13px; color:#E2E8F0;">
+        <span style="color:#94A3B8;">Live Speech Transcript:</span> <span id="liveSnippetText" style="color:#60A5FA; font-style:italic;">Listening for speech…</span>
+      </div>
+    </div>
+
+    <!-- Meeting Voice Notes & Call Transcripts Vault -->
+    <div class="vault-section" id="meetingsSection">
+      <div class="panel-title">
+        <span>🎙️ Meeting Voice Notes & Call Transcripts (<span id="meetingCountHeader">0</span> sessions)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-meeting" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_start')">🎙️ Record Meeting</button>
+          <button class="btn-stop" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_stop')">⏹️ Stop</button>
+          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_sync_all')">🔄 Sync Phone Notes</button>
+          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneMeetings()">🧹 Delete on Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerMeetings()">🗑️ Clear on Server</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadMeetings()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div id="meetingsGrid" style="display:flex; flex-direction:column; gap:16px; margin-top:16px;">
+        <div class="empty-state">Loading meeting notes…</div>
       </div>
     </div>
 
@@ -307,7 +407,9 @@
 
   <script>
     let lastKnownServerCount = -1;
+    let lastKnownMeetingsCount = -1;
     let lastKnownScreenshot = '';
+    let globalMeetingsData = [];
 
     function refreshLiveImg() {
       const liveImg = document.getElementById('liveImg');
@@ -341,7 +443,7 @@
         const data = await res.json();
         showToast(data.message || 'Command sent! Waiting for phone…', false);
 
-        // Aggressively poll to update live view and gallery as soon as phone uploads
+        // Aggressively poll to update UI
         let pollAttempts = 0;
         const quickPoll = setInterval(async function() {
           pollAttempts++;
@@ -379,6 +481,14 @@
       }, 3500);
     }
 
+    async function deletePhoneMeetings() {
+      if (!confirm('Delete all meeting voice notes and recordings from the phone?\nThis cannot be undone.')) {
+        return;
+      }
+      showToast('Instructing phone to delete private meeting files… 🧹', false);
+      await sendCmd('meeting_delete_all');
+    }
+
     async function deleteSingleImage(filename) {
       if (!confirm('Delete ' + filename + ' from server storage?')) return;
       try {
@@ -402,6 +512,158 @@
         refreshLiveImg();
       } catch (e) {
         showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function deleteSingleMeeting(id) {
+      if (!confirm('Delete meeting note ' + id + ' from server?')) return;
+      try {
+        const res = await fetch('/api/meeting/' + encodeURIComponent(id), { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'Meeting deleted', false);
+        loadMeetings();
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function deleteAllServerMeetings() {
+      if (!confirm('Delete ALL meeting voice notes and recordings on the server?')) return;
+      try {
+        const res = await fetch('/api/meetings/all', { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'All meetings deleted', false);
+        loadMeetings();
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    function exportMeetingMarkdown(id) {
+      const meeting = globalMeetingsData.find(m => m.id === id);
+      if (!meeting) return;
+
+      let md = '# ' + meeting.title + '\n\n';
+      md += '- **Start Time:** ' + meeting.startTime + '\n';
+      md += '- **Duration:** ' + formatDuration(meeting.durationSeconds) + '\n\n';
+      
+      md += '## 📋 Executive Summary\n';
+      md += (meeting.notes.summary || 'No summary available.') + '\n\n';
+
+      if (meeting.notes.keyPoints && meeting.notes.keyPoints.length > 0) {
+        md += '## 📌 Key Discussion Points\n';
+        meeting.notes.keyPoints.forEach(p => md += '- ' + p + '\n');
+        md += '\n';
+      }
+
+      if (meeting.notes.actionItems && meeting.notes.actionItems.length > 0) {
+        md += '## ✅ Action Items & Tasks\n';
+        meeting.notes.actionItems.forEach(a => md += '- [ ] ' + a + '\n');
+        md += '\n';
+      }
+
+      if (meeting.notes.questions && meeting.notes.questions.length > 0) {
+        md += '## ❓ Questions Raised\n';
+        meeting.notes.questions.forEach(q => md += '- ' + q + '\n');
+        md += '\n';
+      }
+
+      md += '## 📜 Full Timestamped Transcript\n';
+      if (meeting.transcript && meeting.transcript.length > 0) {
+        meeting.transcript.forEach(t => md += '**[' + t.timestamp + ']** ' + t.text + '\n\n');
+      } else {
+        md += meeting.fullText || 'No transcript available.\n';
+      }
+
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = id + '_notes.md';
+      a.click();
+    }
+
+    function formatDuration(sec) {
+      if (!sec) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    async function loadMeetings() {
+      try {
+        const res = await fetch('/api/meetings');
+        const data = await res.json();
+        globalMeetingsData = data.meetings || [];
+        const grid = document.getElementById('meetingsGrid');
+        document.getElementById('meetingCountHeader').innerText = data.count || 0;
+        document.getElementById('valMeetings').innerText = (data.count || 0) + ' Notes';
+
+        if (!data.meetings || data.meetings.length === 0) {
+          grid.innerHTML = '<div class="empty-state">No meeting notes recorded yet. Tap <b>"🎙️ Record Meeting Note"</b> above to start!</div>';
+          return;
+        }
+
+        let html = '';
+        for (let i = 0; i < data.meetings.length; i++) {
+          const m = data.meetings[i];
+          html += '<div class="meeting-card">';
+          html += '  <div class="meeting-header">';
+          html += '    <div>';
+          html += '      <div class="meeting-title">' + (m.title || m.id) + '</div>';
+          html += '      <div class="meeting-time">📅 ' + m.startTime + '</div>';
+          html += '    </div>';
+          html += '    <div style="display:flex; align-items:center; gap:8px;">';
+          html += '      <span class="meeting-duration">⏱️ ' + formatDuration(m.durationSeconds) + '</span>';
+          html += '      <button class="img-btn" style="background:#2563EB; padding:4px 10px;" onclick="exportMeetingMarkdown(\'' + m.id + '\')">📥 Export MD</button>';
+          html += '      <button class="img-btn" style="background:#EF4444; padding:4px 10px;" onclick="deleteSingleMeeting(\'' + m.id + '\')">🗑️</button>';
+          html += '    </div>';
+          html += '  </div>';
+
+          if (m.hasAudio && m.audioUrl) {
+            html += '  <audio controls style="width:100%; height:34px; border-radius:6px; margin:4px 0;" preload="none" src="' + m.audioUrl + '"></audio>';
+          }
+
+          if (m.notes && m.notes.summary) {
+            html += '  <div class="summary-box">';
+            html += '    <b style="color:#60A5FA; text-transform:uppercase; font-size:11px; letter-spacing:0.5px; display:block; margin-bottom:4px;">📋 Executive Summary</b>';
+            html += '    ' + m.notes.summary;
+            html += '  </div>';
+          }
+
+          if (m.notes && m.notes.actionItems && m.notes.actionItems.length > 0) {
+            html += '  <div class="pill-group">';
+            html += '    <b style="font-size:11px; color:#10B981; text-transform:uppercase;">✅ Action Items (' + m.notes.actionItems.length + ')</b>';
+            m.notes.actionItems.forEach(act => {
+              html += '    <div class="pill-item pill-action">• ' + act + '</div>';
+            });
+            html += '  </div>';
+          }
+
+          if (m.notes && m.notes.keyPoints && m.notes.keyPoints.length > 0) {
+            html += '  <div class="pill-group">';
+            html += '    <b style="font-size:11px; color:#8B5CF6; text-transform:uppercase;">📌 Key Discussion Points (' + m.notes.keyPoints.length + ')</b>';
+            m.notes.keyPoints.forEach(kp => {
+              html += '    <div class="pill-item pill-key">• ' + kp + '</div>';
+            });
+            html += '  </div>';
+          }
+
+          if (m.transcript && m.transcript.length > 0) {
+            html += '  <details style="background:#070A12; border:1px solid #1E2640; border-radius:8px; padding:10px; margin-top:4px;">';
+            html += '    <summary style="cursor:pointer; font-size:12px; color:#94A3B8; font-weight:700;">📜 View Timestamped Transcript (' + m.transcript.length + ' segments)</summary>';
+            html += '    <div style="margin-top:10px; max-height:220px; overflow-y:auto; font-size:13px; line-height:1.6; padding-right:8px;">';
+            m.transcript.forEach(t => {
+              html += '      <div style="margin-bottom:6px;"><b style="color:#38BDF8;">[' + t.timestamp + ']</b> ' + t.text + '</div>';
+            });
+            html += '    </div>';
+            html += '  </details>';
+          }
+
+          html += '</div>';
+        }
+        grid.innerHTML = html;
+      } catch (e) {
+        console.error('Failed to load meetings', e);
       }
     }
 
@@ -461,6 +723,11 @@
         refreshLiveImg();
       }
 
+      if (data.serverMeetingsCount !== lastKnownMeetingsCount) {
+        lastKnownMeetingsCount = data.serverMeetingsCount;
+        loadMeetings();
+      }
+
       const badge = document.getElementById('connBadge');
       if (badge) {
         if (data.online) {
@@ -499,6 +766,39 @@
       if (serverStoreEl) {
         serverStoreEl.innerText = (data.serverStorageImagesCount || 0) + ' Images';
       }
+
+      // Meeting Live State & Banner
+      const liveBanner = document.getElementById('liveMeetingBanner');
+      const valMeetingState = document.getElementById('valMeetingState');
+      const subMeetingState = document.getElementById('subMeetingState');
+      const liveTimer = document.getElementById('liveMeetingTimer');
+      const liveSnippet = document.getElementById('liveSnippetText');
+
+      if (data.isMeetingRecording) {
+        if (liveBanner) liveBanner.style.display = 'block';
+        if (valMeetingState) {
+          valMeetingState.innerText = 'RECORDING 🔴';
+          valMeetingState.className = 'card-value danger';
+        }
+        if (subMeetingState) {
+          subMeetingState.innerText = 'Live speech recognition active';
+        }
+        if (liveTimer) {
+          liveTimer.innerText = formatDuration(data.meetingDurationSeconds || 0);
+        }
+        if (liveSnippet && data.meetingLiveSnippet) {
+          liveSnippet.innerText = data.meetingLiveSnippet;
+        }
+      } else {
+        if (liveBanner) liveBanner.style.display = 'none';
+        if (valMeetingState) {
+          valMeetingState.innerText = 'IDLE ⏸️';
+          valMeetingState.className = 'card-value';
+        }
+        if (subMeetingState) {
+          subMeetingState.innerText = (data.meetingsCount || 0) + ' notes on phone';
+        }
+      }
     }
 
     // Auto poll status every 3 seconds
@@ -513,6 +813,7 @@
     // Initial load
     fetch('/api/status').then(r => r.json()).then(updateUI).catch(function() {});
     loadGallery();
+    loadMeetings();
   </script>
 </body>
 </html>

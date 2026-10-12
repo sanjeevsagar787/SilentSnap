@@ -21,7 +21,13 @@ private_storage/
 backend/private_storage/
 backend/private_storage/*
 !backend/private_storage/.gitkeep
+private_meetings/
+backend/private_meetings/
+backend/private_meetings/*
+!backend/private_meetings/.gitkeep
 *.png.tmp
+*.m4a
+*.aac
 
 # Android build outputs & caches
 build/

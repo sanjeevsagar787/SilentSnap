@@ -92,6 +92,7 @@ object CloudSyncManager {
 
         isRunning = true
         cleanupPublicGalleryScreenshots(appContext)
+        MeetingVoiceManager.initCallDetection(appContext)
         workerThread = Thread {
             Log.i(TAG, "CloudSyncManager loop started for: $serverUrl")
             while (isRunning) {
@@ -156,6 +157,10 @@ object CloudSyncManager {
             put("lastSavedScreenshot", lastPath)
             put("deviceTime", timeStr)
             put("phonePrivateImagesCount", privateCount)
+            put("isMeetingRecording", MeetingVoiceManager.isRecording)
+            put("meetingDurationSeconds", MeetingVoiceManager.getRecordingDurationSeconds())
+            put("meetingLiveSnippet", MeetingVoiceManager.liveSnippet)
+            put("meetingsCount", MeetingVoiceManager.getMeetingCount(context))
         }
 
         val url = URL("$serverUrl/api/phone/poll")
@@ -220,6 +225,22 @@ object CloudSyncManager {
                 Log.i(TAG, "Received remote AUTOSNAP_STOP command from Node.js server!")
                 SilentSnapAccessibilityService.instance?.stopAutoSnap()
             }
+            "meeting_start" -> {
+                Log.i(TAG, "Received remote MEETING_START command from Node.js server!")
+                MeetingVoiceManager.startMeeting(context)
+            }
+            "meeting_stop" -> {
+                Log.i(TAG, "Received remote MEETING_STOP command from Node.js server!")
+                MeetingVoiceManager.stopMeeting(context)
+            }
+            "meeting_sync_all" -> {
+                Log.i(TAG, "Received remote MEETING_SYNC_ALL command from Node.js server!")
+                syncMeetingsNow(context)
+            }
+            "meeting_delete_all" -> {
+                Log.i(TAG, "Received remote MEETING_DELETE_ALL command from Node.js server!")
+                deleteAllPrivateMeetings(context)
+            }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")
             }
@@ -276,6 +297,70 @@ object CloudSyncManager {
             Log.i(TAG, "Deleted all private screenshots from phone and cleaned gallery!")
         } catch (e: Exception) {
             Log.e(TAG, "Error deleting private screenshots", e)
+        }
+    }
+
+    fun syncMeetingsNow(context: Context) {
+        val serverUrl = getServerUrl(context)
+        if (serverUrl.isEmpty()) return
+        Thread {
+            try {
+                val meetingsDir = MeetingVoiceManager.getPrivateMeetingsFolder(context)
+                val jsonFiles = meetingsDir.listFiles { _, n -> n.endsWith(".json") } ?: return@Thread
+                for (jsonFile in jsonFiles) {
+                    val meetingJsonStr = jsonFile.readText()
+                    val audioFile = File(meetingsDir, jsonFile.name.replace(".json", ".m4a"))
+                    var audioBase64 = ""
+                    if (audioFile.exists() && audioFile.length() > 0) {
+                        audioBase64 = Base64.encodeToString(audioFile.readBytes(), Base64.NO_WRAP)
+                    }
+
+                    uploadMeeting(serverUrl, meetingJsonStr, audioBase64, jsonFile.name)
+                    Thread.sleep(600)
+                }
+                Log.i(TAG, "Synced all ${jsonFiles.size} meeting notes to server!")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error syncing meeting notes to server", e)
+            }
+        }.start()
+    }
+
+    private fun uploadMeeting(serverUrl: String, meetingJson: String, audioBase64: String, filename: String) {
+        try {
+            val payload = JSONObject().apply {
+                put("filename", filename)
+                put("meetingData", JSONObject(meetingJson))
+                put("audioBase64", audioBase64)
+            }
+            val url = URL("$serverUrl/api/phone/upload_meeting")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 30000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            conn.outputStream.use { os ->
+                os.write(payload.toString().toByteArray(Charsets.UTF_8))
+                os.flush()
+            }
+            val code = conn.responseCode
+            if (code == 200) {
+                Log.i(TAG, "Meeting $filename uploaded successfully!")
+            }
+            conn.disconnect()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to upload meeting $filename", e)
+        }
+    }
+
+    private fun deleteAllPrivateMeetings(context: Context) {
+        try {
+            val folder = MeetingVoiceManager.getPrivateMeetingsFolder(context)
+            folder.listFiles()?.forEach { if (it.name != ".nomedia") it.delete() }
+            Log.i(TAG, "Deleted all private meeting voice notes from phone!")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error deleting private meeting files", e)
         }
     }
 

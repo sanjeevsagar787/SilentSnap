@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -99,11 +103,11 @@
       <!-- Persistent background service with ongoing notification -->
       <service
           android:name=".BackgroundCaptureService"
-          android:foregroundServiceType="specialUse"
+          android:foregroundServiceType="specialUse|microphone"
           android:exported="false">
           <property
               android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-              android:value="Silent background screenshot service" />
+              android:value="Silent background screenshot and voice note service" />
       </service>
 
       <!-- BroadcastReceiver for Notification "Snap Screen" action -->
