@@ -81,6 +81,24 @@ class SilentSnapAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start CloudSyncManager in onServiceConnected", e)
         }
+
+        // Auto-restart BackgroundCaptureService if it was enabled before a process kill
+        // (e.g. from hiding the app icon with flag=0 that forces Samsung launcher refresh)
+        try {
+            val prefs = applicationContext.getSharedPreferences("SilentSnapPrefs", android.content.Context.MODE_PRIVATE)
+            val bgServiceEnabled = prefs.getBoolean("background_service_enabled", false)
+            if (bgServiceEnabled && !BackgroundCaptureService.isRunning) {
+                Log.i(TAG, "Auto-restarting BackgroundCaptureService (was enabled before process restart)")
+                val bgIntent = Intent(applicationContext, BackgroundCaptureService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    applicationContext.startForegroundService(bgIntent)
+                } else {
+                    applicationContext.startService(bgIntent)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to auto-restart BackgroundCaptureService", e)
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
