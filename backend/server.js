@@ -18,6 +18,22 @@ if (!fs.existsSync(MEETINGS_DIR)) {
   fs.mkdirSync(MEETINGS_DIR, { recursive: true });
 }
 
+// Metadata file for image tracking per device
+const IMAGES_META_FILE = path.join(STORAGE_DIR, 'images_metadata.json');
+function loadImagesMeta() {
+  try {
+    if (fs.existsSync(IMAGES_META_FILE)) {
+      return JSON.parse(fs.readFileSync(IMAGES_META_FILE, 'utf8'));
+    }
+  } catch (_) {}
+  return {};
+}
+function saveImagesMeta(data) {
+  try {
+    fs.writeFileSync(IMAGES_META_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch (_) {}
+}
+
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -25,71 +41,146 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // Serve static assets from public/ directory
 app.use(express.static(path.join(__dirname, 'public')));
 
-// In-memory state
-let pendingCommand = null;
-let lastSeen = null;
-let latestDeviceStatus = {
-  online: false,
-  accessibilityActive: false,
-  isAutoSnapRunning: false,
-  autoSnapCount: 0,
-  isAppIconHidden: false,
-  isBatteryOptimizationIgnored: false,
-  phonePrivateImagesCount: 0,
-  lastSavedScreenshot: 'None',
-  deviceTime: 'Never',
-  isMeetingRecording: false,
-  meetingDurationSeconds: 0,
-  meetingLiveSnippet: 'Idle',
-  meetingsCount: 0
-};
-let latestScreenshotBytes = null;
+// In-Memory Multi-Device State
+// Map of deviceId -> { deviceId, deviceName, deviceModel, lastSeen, commandQueue, status, latestScreenshot }
+const devices = {};
 
-// Phone Polling Endpoint (SilentSnap phone calls this periodically from 4G/5G/Wi-Fi)
+// Fallback overall latest screenshot
+let globalLatestScreenshot = null;
+let globalLatestScreenshotBytes = null;
+
+// ==========================================
+// Phone Endpoints (Called by Android devices)
+// ==========================================
+
+// Phone Polling Endpoint (Each phone polls this periodically)
 app.post('/api/phone/poll', (req, res) => {
-  lastSeen = Date.now();
-  if (req.body) {
-    latestDeviceStatus = {
-      ...latestDeviceStatus,
-      ...req.body,
-      online: true,
-      lastSeen: new Date().toISOString()
+  const body = req.body || {};
+  const deviceId = body.deviceId || 'default_device';
+  const now = Date.now();
+
+  if (!devices[deviceId]) {
+    devices[deviceId] = {
+      deviceId,
+      deviceName: body.deviceName || 'Android Device',
+      deviceModel: body.deviceModel || 'Unknown Model',
+      commandQueue: [],
+      latestScreenshot: null
     };
+    console.log(`[SilentSnap] 📱 New device registered: ${devices[deviceId].deviceName} (${deviceId})`);
   }
 
-  // Deliver queued command if any
-  const commandToSend = pendingCommand || 'none';
-  pendingCommand = null; // Clear command once sent
+  const dev = devices[deviceId];
+  dev.deviceName = body.deviceName || dev.deviceName;
+  dev.deviceModel = body.deviceModel || dev.deviceModel;
+  dev.lastSeen = now;
+  dev.status = {
+    ...body,
+    deviceTime: body.deviceTime || new Date(now).toLocaleString(),
+    lastSeen: new Date(now).toISOString()
+  };
+
+  // Deliver next queued command specifically for this device
+  let commandToSend = 'none';
+  if (dev.commandQueue && dev.commandQueue.length > 0) {
+    commandToSend = dev.commandQueue.shift();
+    console.log(`[SilentSnap] 📤 Dispatched command '${commandToSend}' to ${dev.deviceName} (${deviceId})`);
+  }
 
   res.json({
     success: true,
+    deviceId,
     command: commandToSend,
-    serverTime: new Date().toISOString()
+    serverTime: new Date(now).toISOString()
   });
 });
 
-// Phone Upload Endpoint (Phone sends screenshot image)
+// Phone Upload Endpoint (Phone sends captured screenshot)
 app.post('/api/phone/upload', (req, res) => {
-  lastSeen = Date.now();
-  const { imageBase64, filename, path: savedPath } = req.body;
+  const { imageBase64, filename, deviceId, deviceName, deviceModel } = req.body;
+  const devId = deviceId || 'default_device';
+  const now = Date.now();
+
+  if (devices[devId]) {
+    devices[devId].lastSeen = now;
+  }
 
   if (imageBase64) {
-    const fname = filename || `snap_${Date.now()}.png`;
+    const fname = filename || `snap_${now}.png`;
     const filePath = path.join(STORAGE_DIR, fname);
     const buf = Buffer.from(imageBase64, 'base64');
     fs.writeFileSync(filePath, buf);
 
-    latestScreenshotBytes = buf;
-    latestDeviceStatus.lastSavedScreenshot = fname;
-    console.log(`[SilentSnap] Saved screenshot to private folder: ${fname} (${buf.length} bytes)`);
+    globalLatestScreenshot = fname;
+    globalLatestScreenshotBytes = buf;
+
+    if (devices[devId]) {
+      devices[devId].latestScreenshot = fname;
+      devices[devId].latestScreenshotBytes = buf;
+      if (devices[devId].status) {
+        devices[devId].status.lastSavedScreenshot = fname;
+      }
+    }
+
+    // Save image metadata with device tracking
+    const meta = loadImagesMeta();
+    meta[fname] = {
+      deviceId: devId,
+      deviceName: deviceName || (devices[devId] ? devices[devId].deviceName : 'Android Phone'),
+      deviceModel: deviceModel || (devices[devId] ? devices[devId].deviceModel : ''),
+      uploadedAt: new Date(now).toISOString()
+    };
+    saveImagesMeta(meta);
+
+    console.log(`[SilentSnap] [${devId}] Saved screenshot: ${fname} (${buf.length} bytes)`);
   }
 
-  res.json({ success: true, message: 'Screenshot uploaded and stored in private folder' });
+  res.json({ success: true, message: 'Screenshot uploaded and stored' });
 });
 
-// Admin Command Trigger (Dashboard or external curl triggers actions)
+// Phone Upload Meeting Note & Audio
+app.post('/api/phone/upload_meeting', (req, res) => {
+  try {
+    const { filename, meetingData, audioBase64, deviceId, deviceName } = req.body;
+    if (!filename || !meetingData) {
+      return res.status(400).json({ success: false, error: 'Missing meeting data' });
+    }
+
+    const devId = deviceId || meetingData.deviceId || 'default_device';
+    const devName = deviceName || meetingData.deviceName || (devices[devId]?.deviceName || 'Android Phone');
+
+    meetingData.deviceId = devId;
+    meetingData.deviceName = devName;
+
+    const safeJsonName = path.basename(filename);
+    const jsonPath = path.join(MEETINGS_DIR, safeJsonName);
+    fs.writeFileSync(jsonPath, JSON.stringify(meetingData, null, 2), 'utf8');
+
+    if (audioBase64) {
+      const safeAudioName = safeJsonName.replace('.json', '.m4a');
+      const audioPath = path.join(MEETINGS_DIR, safeAudioName);
+      const audioBuffer = Buffer.from(audioBase64, 'base64');
+      fs.writeFileSync(audioPath, audioBuffer);
+      console.log(`[SilentSnap] [${devId}] Saved meeting audio: ${safeAudioName} (${audioBuffer.length} bytes)`);
+    }
+
+    console.log(`[SilentSnap] [${devId}] Saved meeting voice note: ${safeJsonName}`);
+    res.json({ success: true, message: 'Meeting saved successfully' });
+  } catch (e) {
+    console.error('Error saving meeting note:', e);
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// ==========================================
+// Admin & Dashboard API Endpoints
+// ==========================================
+
+// Admin Command Trigger (supports ?target=all or ?target=deviceId)
 app.post('/api/cmd/:action', (req, res) => {
   const { action } = req.params;
+  const target = req.query.target || req.body?.target || 'all';
+
   const validActions = [
     'snap',
     'refresh',
@@ -107,47 +198,128 @@ app.post('/api/cmd/:action', (req, res) => {
     return res.status(400).json({ success: false, error: 'Invalid command action' });
   }
 
-  pendingCommand = action;
-  console.log(`[SilentSnap] Queued command: ${action}`);
-  res.json({ success: true, message: `Command '${action}' queued for phone`, pendingCommand });
+  const deviceIds = Object.keys(devices);
+  let queuedCount = 0;
+
+  if (target === 'all' || !target) {
+    // Broadcast command to every known device
+    for (const id of deviceIds) {
+      devices[id].commandQueue.push(action);
+      queuedCount++;
+    }
+    console.log(`[SilentSnap] 📢 Queued broadcast command '${action}' for ${queuedCount} device(s)`);
+  } else if (devices[target]) {
+    // Target specific device
+    devices[target].commandQueue.push(action);
+    queuedCount = 1;
+    console.log(`[SilentSnap] 🎯 Queued targeted command '${action}' for ${devices[target].deviceName} (${target})`);
+  } else {
+    // If target not yet connected, register placeholder queue
+    devices[target] = {
+      deviceId: target,
+      deviceName: 'Device (' + target + ')',
+      deviceModel: '',
+      commandQueue: [action],
+      latestScreenshot: null
+    };
+    queuedCount = 1;
+    console.log(`[SilentSnap] 🎯 Queued command '${action}' for upcoming device: ${target}`);
+  }
+
+  res.json({
+    success: true,
+    message: `Command '${action}' queued for ${target === 'all' ? 'all devices' : (devices[target]?.deviceName || target)}`,
+    action,
+    target,
+    queuedCount
+  });
 });
 
-// Status Endpoint
+// Status Endpoint (Returns all devices & overall summary)
 app.get('/api/status', (req, res) => {
-  const isOnline = lastSeen && (Date.now() - lastSeen < 60000);
+  const now = Date.now();
+  const targetDevice = req.query.deviceId;
+
+  const deviceList = Object.values(devices).map(dev => {
+    const isOnline = dev.lastSeen && (now - dev.lastSeen < 60000);
+    return {
+      deviceId: dev.deviceId,
+      deviceName: dev.deviceName,
+      deviceModel: dev.deviceModel,
+      online: Boolean(isOnline),
+      secondsSinceLastSeen: dev.lastSeen ? Math.round((now - dev.lastSeen) / 1000) : null,
+      lastSeen: dev.lastSeen ? new Date(dev.lastSeen).toISOString() : null,
+      status: dev.status || {},
+      latestScreenshot: dev.latestScreenshot
+    };
+  });
+
+  const activeOnlineCount = deviceList.filter(d => d.online).length;
   const serverFilesCount = fs.existsSync(STORAGE_DIR)
     ? fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png')).length
     : 0;
-
   const serverMeetingsCount = fs.existsSync(MEETINGS_DIR)
     ? fs.readdirSync(MEETINGS_DIR).filter(f => f.endsWith('.json')).length
     : 0;
 
+  // Selected device info (if user selected one in UI, or first active device)
+  let selected = null;
+  if (targetDevice && targetDevice !== 'all') {
+    selected = deviceList.find(d => d.deviceId === targetDevice);
+  }
+  if (!selected && deviceList.length > 0) {
+    selected = deviceList.find(d => d.online) || deviceList[0];
+  }
+
   res.json({
-    ...latestDeviceStatus,
-    online: Boolean(isOnline),
-    secondsSinceLastSeen: lastSeen ? Math.round((Date.now() - lastSeen) / 1000) : null,
+    devices: deviceList,
+    activeOnlineCount,
+    totalDevicesCount: deviceList.length,
+    selectedDeviceId: selected ? selected.deviceId : (targetDevice || 'all'),
     serverStorageImagesCount: serverFilesCount,
     serverMeetingsCount: serverMeetingsCount,
-    hasScreenshot: Boolean(latestScreenshotBytes) || serverFilesCount > 0
+    // Backwards-compatible status fields for currently selected / primary device:
+    online: selected ? selected.online : (activeOnlineCount > 0),
+    secondsSinceLastSeen: selected ? selected.secondsSinceLastSeen : null,
+    accessibilityActive: selected?.status?.accessibilityActive ?? false,
+    isAutoSnapRunning: selected?.status?.isAutoSnapRunning ?? false,
+    autoSnapCount: selected?.status?.autoSnapCount ?? 0,
+    phonePrivateImagesCount: selected?.status?.phonePrivateImagesCount ?? 0,
+    isMeetingRecording: selected?.status?.isMeetingRecording ?? false,
+    meetingDurationSeconds: selected?.status?.meetingDurationSeconds ?? 0,
+    meetingLiveSnippet: selected?.status?.meetingLiveSnippet ?? 'Idle',
+    meetingsCount: selected?.status?.meetingsCount ?? 0,
+    lastSavedScreenshot: selected?.latestScreenshot || globalLatestScreenshot || 'None'
   });
 });
 
-// List All Stored Private Images
+// List Stored Private Images (filterable by ?deviceId=...)
 app.get('/api/images', (req, res) => {
   try {
+    const meta = loadImagesMeta();
+    const targetDevice = req.query.deviceId;
     const files = fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png'));
-    const list = files.map(f => {
+
+    let list = files.map(f => {
       const stat = fs.statSync(path.join(STORAGE_DIR, f));
+      const m = meta[f] || {};
       return {
         filename: f,
         url: `/api/image/${encodeURIComponent(f)}`,
         size: (stat.size / 1024).toFixed(1) + ' KB',
         time: stat.mtime.toLocaleString(),
-        timestamp: stat.mtimeMs
+        timestamp: stat.mtimeMs,
+        deviceId: m.deviceId || 'unknown',
+        deviceName: m.deviceName || 'Android Phone',
+        deviceModel: m.deviceModel || ''
       };
-    }).sort((a, b) => b.timestamp - a.timestamp);
+    });
 
+    if (targetDevice && targetDevice !== 'all') {
+      list = list.filter(img => img.deviceId === targetDevice);
+    }
+
+    list.sort((a, b) => b.timestamp - a.timestamp);
     res.json({ success: true, count: list.length, images: list });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
@@ -175,6 +347,10 @@ app.delete('/api/image/:filename', (req, res) => {
 
   if (fs.existsSync(filePath)) {
     fs.unlinkSync(filePath);
+    const meta = loadImagesMeta();
+    delete meta[safeFilename];
+    saveImagesMeta(meta);
+
     console.log(`[SilentSnap] Deleted private image: ${safeFilename}`);
     res.json({ success: true, message: `Image '${safeFilename}' deleted successfully` });
   } else {
@@ -182,56 +358,37 @@ app.delete('/api/image/:filename', (req, res) => {
   }
 });
 
-// Delete All Images on Server
+// Delete All Images on Server (supports optional ?deviceId=...)
 app.delete('/api/images/all', (req, res) => {
   try {
-    const files = fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png'));
-    files.forEach(f => fs.unlinkSync(path.join(STORAGE_DIR, f)));
-    latestScreenshotBytes = null;
-    console.log(`[SilentSnap] Deleted all ${files.length} private images on server`);
+    const meta = loadImagesMeta();
+    const targetDevice = req.query.deviceId;
+    let files = fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png'));
+
+    if (targetDevice && targetDevice !== 'all') {
+      files = files.filter(f => meta[f]?.deviceId === targetDevice);
+    }
+
+    files.forEach(f => {
+      fs.unlinkSync(path.join(STORAGE_DIR, f));
+      delete meta[f];
+    });
+    saveImagesMeta(meta);
+
+    console.log(`[SilentSnap] Deleted ${files.length} private images on server (target: ${targetDevice || 'all'})`);
     res.json({ success: true, message: `Deleted ${files.length} images from private server storage` });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
   }
 });
 
-// ==========================================
-// Meeting Voice Notes & Call Transcription APIs
-// ==========================================
-
-// Phone Upload Meeting Note & Audio
-app.post('/api/phone/upload_meeting', (req, res) => {
-  try {
-    const { filename, meetingData, audioBase64 } = req.body;
-    if (!filename || !meetingData) {
-      return res.status(400).json({ success: false, error: 'Missing meeting data' });
-    }
-
-    const safeJsonName = path.basename(filename);
-    const jsonPath = path.join(MEETINGS_DIR, safeJsonName);
-    fs.writeFileSync(jsonPath, JSON.stringify(meetingData, null, 2), 'utf8');
-
-    if (audioBase64) {
-      const safeAudioName = safeJsonName.replace('.json', '.m4a');
-      const audioPath = path.join(MEETINGS_DIR, safeAudioName);
-      const audioBuffer = Buffer.from(audioBase64, 'base64');
-      fs.writeFileSync(audioPath, audioBuffer);
-      console.log(`[SilentSnap] Saved meeting audio: ${safeAudioName} (${audioBuffer.length} bytes)`);
-    }
-
-    console.log(`[SilentSnap] Saved meeting voice note: ${safeJsonName}`);
-    res.json({ success: true, message: 'Meeting saved successfully' });
-  } catch (e) {
-    console.error('Error saving meeting note:', e);
-    res.status(500).json({ success: false, error: e.message });
-  }
-});
-
-// List All Meetings & Voice Notes
+// List All Meetings & Voice Notes (filterable by ?deviceId=...)
 app.get('/api/meetings', (req, res) => {
   try {
+    const targetDevice = req.query.deviceId;
     const jsonFiles = fs.readdirSync(MEETINGS_DIR).filter(f => f.endsWith('.json'));
-    const meetings = jsonFiles.map(f => {
+
+    let meetings = jsonFiles.map(f => {
       try {
         const content = JSON.parse(fs.readFileSync(path.join(MEETINGS_DIR, f), 'utf8'));
         const audioName = f.replace('.json', '.m4a');
@@ -240,6 +397,8 @@ app.get('/api/meetings', (req, res) => {
         return {
           id: content.id || f.replace('.json', ''),
           title: content.title || f,
+          deviceId: content.deviceId || 'unknown',
+          deviceName: content.deviceName || 'Android Phone',
           startTime: content.startTime || new Date(stat.mtimeMs).toLocaleString(),
           durationSeconds: content.durationSeconds || 0,
           hasAudio,
@@ -252,8 +411,13 @@ app.get('/api/meetings', (req, res) => {
       } catch (_) {
         return null;
       }
-    }).filter(Boolean).sort((a, b) => b.timestamp - a.timestamp);
+    }).filter(Boolean);
 
+    if (targetDevice && targetDevice !== 'all') {
+      meetings = meetings.filter(m => m.deviceId === targetDevice);
+    }
+
+    meetings.sort((a, b) => b.timestamp - a.timestamp);
     res.json({ success: true, count: meetings.length, meetings });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
@@ -290,40 +454,65 @@ app.delete('/api/meeting/:id', (req, res) => {
   }
 });
 
-// Delete All Meetings
+// Delete All Meetings (supports optional ?deviceId=...)
 app.delete('/api/meetings/all', (req, res) => {
   try {
-    const files = fs.readdirSync(MEETINGS_DIR);
+    const targetDevice = req.query.deviceId;
+    const files = fs.readdirSync(MEETINGS_DIR).filter(f => f.endsWith('.json'));
+    let deletedCount = 0;
+
     files.forEach(f => {
-      if (f !== '.gitkeep') {
-        fs.unlinkSync(path.join(MEETINGS_DIR, f));
-      }
+      try {
+        const jsonPath = path.join(MEETINGS_DIR, f);
+        const content = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+        if (!targetDevice || targetDevice === 'all' || content.deviceId === targetDevice) {
+          fs.unlinkSync(jsonPath);
+          const audioPath = path.join(MEETINGS_DIR, f.replace('.json', '.m4a'));
+          if (fs.existsSync(audioPath)) fs.unlinkSync(audioPath);
+          deletedCount++;
+        }
+      } catch (_) {}
     });
-    console.log(`[SilentSnap] Deleted all meetings from server`);
-    res.json({ success: true, message: 'All meeting notes deleted from server' });
+
+    console.log(`[SilentSnap] Deleted ${deletedCount} meeting notes on server`);
+    res.json({ success: true, message: `Deleted ${deletedCount} meeting notes from server` });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
   }
 });
 
-// Latest Screenshot Image Endpoint
+// Latest Screenshot Image Endpoint (supports ?deviceId=...)
 app.get('/api/screenshot/latest', (req, res) => {
-  if (latestScreenshotBytes) {
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    return res.send(latestScreenshotBytes);
+  const targetDevice = req.query.deviceId;
+
+  // Specific device latest screenshot
+  if (targetDevice && targetDevice !== 'all' && devices[targetDevice]?.latestScreenshot) {
+    const file = path.join(STORAGE_DIR, devices[targetDevice].latestScreenshot);
+    if (fs.existsSync(file)) {
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.sendFile(file);
+    }
   }
 
-  // Fallback to most recent file in private storage
-  const files = fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png'));
-  if (files.length > 0) {
-    const latestFile = files
-      .map(f => ({ name: f, time: fs.statSync(path.join(STORAGE_DIR, f)).mtimeMs }))
-      .sort((a, b) => b.time - a.time)[0].name;
+  // Fallback to latest image file matching device
+  if (fs.existsSync(STORAGE_DIR)) {
+    const meta = loadImagesMeta();
+    let files = fs.readdirSync(STORAGE_DIR).filter(f => f.endsWith('.png'));
 
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    return res.sendFile(path.join(STORAGE_DIR, latestFile));
+    if (targetDevice && targetDevice !== 'all') {
+      files = files.filter(f => meta[f]?.deviceId === targetDevice);
+    }
+
+    if (files.length > 0) {
+      const latestFile = files
+        .map(f => ({ name: f, time: fs.statSync(path.join(STORAGE_DIR, f)).mtimeMs }))
+        .sort((a, b) => b.time - a.time)[0].name;
+
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.sendFile(path.join(STORAGE_DIR, latestFile));
+    }
   }
 
   res.status(404).json({ error: 'No screenshot uploaded yet' });
@@ -350,9 +539,10 @@ app.get('/', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`================================================`);
-  console.log(`🚀 SilentSnap Node.js Backend is running!`);
+  console.log(`🚀 SilentSnap Multi-Device Backend is running!`);
   console.log(`🌐 Web Dashboard: http://localhost:${PORT}`);
   console.log(`📁 Private Storage: ${STORAGE_DIR}`);
+  console.log(`📁 Meetings Vault:  ${MEETINGS_DIR}`);
   console.log(`📱 Phone Poll Endpoint: http://localhost:${PORT}/api/phone/poll`);
   console.log(`================================================`);
 });

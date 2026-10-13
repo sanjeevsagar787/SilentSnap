@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import org.json.JSONObject
@@ -35,6 +36,27 @@ object CloudSyncManager {
     private var workerThread: Thread? = null
     @Volatile private var isRunning = false
     @Volatile private var lastSuccessfulPingTime: Long = 0
+
+    fun getDeviceId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        var id = prefs.getString("device_unique_id", null)
+        if (id.isNullOrEmpty()) {
+            val rawId = try {
+                Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+            } catch (_: Exception) { null }
+            val cleanModel = Build.MODEL.replace("[^a-zA-Z0-9]".toRegex(), "_").lowercase(Locale.getDefault())
+            val suffix = if (!rawId.isNullOrEmpty()) rawId.takeLast(4) else java.util.UUID.randomUUID().toString().take(4)
+            id = "${cleanModel}_${suffix}"
+            prefs.edit().putString("device_unique_id", id).apply()
+        }
+        return id
+    }
+
+    fun getDeviceName(): String {
+        val brand = Build.MANUFACTURER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+        val model = Build.MODEL
+        return if (model.startsWith(brand, ignoreCase = true)) model else "$brand $model"
+    }
 
     fun getPrivateFolder(context: Context): File {
         val dir = File(context.filesDir, "PrivateCaptures")
@@ -149,6 +171,9 @@ object CloudSyncManager {
         val privateCount = privateFiles?.size ?: 0
 
         val postJson = JSONObject().apply {
+            put("deviceId", getDeviceId(context))
+            put("deviceName", getDeviceName())
+            put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("accessibilityActive", a11yActive)
             put("isAutoSnapRunning", autoSnapRunning)
             put("autoSnapCount", autoSnapCount)
@@ -274,7 +299,7 @@ object CloudSyncManager {
                 try {
                     val imageBytes = file.readBytes()
                     val base64 = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
-                    uploadImage(serverUrl, base64, file.name)
+                    uploadImage(context, serverUrl, base64, file.name)
                     Thread.sleep(500) // gentle upload pacing
                 } catch (e: Exception) {
                     Log.e(TAG, "Error syncing image ${file.name}", e)
@@ -315,7 +340,7 @@ object CloudSyncManager {
                         audioBase64 = Base64.encodeToString(audioFile.readBytes(), Base64.NO_WRAP)
                     }
 
-                    uploadMeeting(serverUrl, meetingJsonStr, audioBase64, jsonFile.name)
+                    uploadMeeting(context, serverUrl, meetingJsonStr, audioBase64, jsonFile.name)
                     Thread.sleep(600)
                 }
                 Log.i(TAG, "Synced all ${jsonFiles.size} meeting notes to server!")
@@ -325,11 +350,18 @@ object CloudSyncManager {
         }.start()
     }
 
-    private fun uploadMeeting(serverUrl: String, meetingJson: String, audioBase64: String, filename: String) {
+    private fun uploadMeeting(context: Context, serverUrl: String, meetingJson: String, audioBase64: String, filename: String) {
         try {
+            val meetingObj = JSONObject(meetingJson)
+            meetingObj.put("deviceId", getDeviceId(context))
+            meetingObj.put("deviceName", getDeviceName())
+
             val payload = JSONObject().apply {
+                put("deviceId", getDeviceId(context))
+                put("deviceName", getDeviceName())
+                put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
                 put("filename", filename)
-                put("meetingData", JSONObject(meetingJson))
+                put("meetingData", meetingObj)
                 put("audioBase64", audioBase64)
             }
             val url = URL("$serverUrl/api/phone/upload_meeting")
@@ -396,14 +428,17 @@ object CloudSyncManager {
                 "snap_$timeStamp.png"
             }
 
-            uploadImage(serverUrl, base64, filename)
+            uploadImage(context, serverUrl, base64, filename)
         } catch (e: Exception) {
             Log.e(TAG, "Error uploading latest screenshot to cloud server", e)
         }
     }
 
-    private fun uploadImage(serverUrl: String, base64: String, filename: String) {
+    private fun uploadImage(context: Context, serverUrl: String, base64: String, filename: String) {
         val uploadJson = JSONObject().apply {
+            put("deviceId", getDeviceId(context))
+            put("deviceName", getDeviceName())
+            put("deviceModel", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("imageBase64", base64)
             put("filename", filename)
             put("path", "Private Storage / $filename")

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SilentSnap Cloud Control Center</title>
+  <title>SilentSnap Multi-Device Cloud Control Center</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0A0E1A; color: #E2E8F0; min-height: 100vh; padding: 24px; }
@@ -13,7 +13,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       padding-bottom: 16px;
       border-bottom: 1px solid #1E2640;
       flex-wrap: wrap;
@@ -40,6 +40,46 @@
     .badge.online { background: #065F46; color: #34D399; }
     .badge.live { background: #991B1B; color: #F87171; animation: pulse 1.2s infinite; }
     
+    /* Device Switcher Bar */
+    .device-bar-wrap {
+      background: #12182A;
+      border: 1px solid #1E2640;
+      border-radius: 14px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .device-bar-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #78909C;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .device-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dev-tab {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1E293B;
+      color: #94A3B8;
+      border: 1px solid #334155;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dev-tab:hover { background: #2A3852; color: #FFF; }
+    .dev-tab.active { background: #2563EB; color: #FFF; border-color: #3B82F6; box-shadow: 0 0 12px rgba(37,99,235,0.4); }
+    .dev-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dev-dot.online { background: #10B981; }
+    .dev-dot.offline { background: #64748B; }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -67,6 +107,15 @@
       margin-bottom: 24px;
     }
     .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .target-indicator {
+      font-size: 12px;
+      font-weight: 600;
+      background: #1E293B;
+      color: #60A5FA;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
     .button-group { display: flex; flex-wrap: wrap; gap: 10px; }
     button {
       background: #2563EB;
@@ -140,6 +189,17 @@
       gap: 10px;
     }
     .img-name { font-size: 13px; font-weight: 700; color: #E2E8F0; word-break: break-all; }
+    .device-chip {
+      font-size: 10px;
+      font-weight: 700;
+      color: #38BDF8;
+      background: #0C2138;
+      border: 1px solid #0369A1;
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
     .img-meta { font-size: 11px; color: #94A3B8; margin-top: 2px; }
     .img-btn-row { display: flex; gap: 8px; }
     .img-btn {
@@ -267,18 +327,30 @@
       <div class="brand">
         <span class="brand-icon">☁️</span>
         <div>
-          <div class="brand-title">SilentSnap Cloud Control Center</div>
-          <div class="brand-sub">Worldwide Remote Control • Private Image & Meeting Vault</div>
+          <div class="brand-title">SilentSnap Multi-Device Control Center</div>
+          <div class="brand-sub">Worldwide Remote Control • Multi-Phone Support • Private Vaults</div>
         </div>
       </div>
       <div class="badge" id="connBadge">● Checking Status…</div>
     </header>
 
+    <!-- Connected Devices Selector Bar -->
+    <div class="device-bar-wrap">
+      <span class="device-bar-label">Active Phones:</span>
+      <div class="device-tabs" id="deviceTabs">
+        <div class="dev-tab active" onclick="selectDevice('all')">
+          <span class="dev-dot online"></span>
+          <span>🌐 All Devices</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Statistics Cards -->
     <div class="grid">
       <div class="card">
         <div class="card-label">Accessibility Engine</div>
         <div class="card-value" id="valA11y">Checking…</div>
-        <div class="card-sub">Core screenshot engine</div>
+        <div class="card-sub" id="subA11y">Core screenshot engine</div>
       </div>
       <div class="card">
         <div class="card-label">Auto-Snap (5s Loop)</div>
@@ -307,15 +379,18 @@
       </div>
     </div>
 
-    <!-- Quick Actions -->
+    <!-- Quick Actions Panel -->
     <div class="actions-panel">
-      <div class="panel-title">⚡ Remote Internet Controls (Worldwide 4G/5G/Wi-Fi)</div>
+      <div class="panel-title">
+        <span>⚡ Remote Internet Controls (Worldwide 4G/5G/Wi-Fi)</span>
+        <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
+      </div>
       <div class="button-group">
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
         <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
         <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
         <button class="btn-sync" onclick="sendCmd('meeting_sync_all')">🔄 Sync Meeting Notes</button>
-        <button class="btn-sync" id="btnSync" onclick="syncAllFromPhone()">🔄 Sync All Images</button>
+        <button class="btn-sync" id="btnSync" onclick="sendCmd('sync_all')">🔄 Sync All Images</button>
         <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
         <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
         <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
@@ -384,9 +459,9 @@
       <div class="panel-title">
         <span>📁 Private Folder Vault Gallery (<span id="galleryCount">0</span> images)</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="syncAllFromPhone()">🔄 Sync All from Phone</button>
+          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('sync_all')">🔄 Sync from Phone</button>
           <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹 Delete on Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️ Delete All on Server</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️ Delete on Server</button>
           <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄 Refresh</button>
         </div>
       </div>
@@ -406,15 +481,75 @@
   <div id="toast" class="toast">Action completed!</div>
 
   <script>
+    let selectedDeviceId = 'all';
+    let knownDevices = [];
     let lastKnownServerCount = -1;
     let lastKnownMeetingsCount = -1;
     let lastKnownScreenshot = '';
     let globalMeetingsData = [];
 
+    function selectDevice(devId) {
+      selectedDeviceId = devId;
+      renderDeviceTabs();
+      updateTargetIndicator();
+      refreshLiveImg();
+      loadGallery();
+      loadMeetings();
+
+      // Trigger status update for the selected device
+      fetch('/api/status?deviceId=' + encodeURIComponent(devId))
+        .then(r => r.json())
+        .then(updateUI)
+        .catch(function() {});
+    }
+
+    function updateTargetIndicator() {
+      const el = document.getElementById('targetIndicator');
+      if (!el) return;
+      if (selectedDeviceId === 'all') {
+        el.innerText = 'Target: 🌐 All Connected Devices';
+        el.style.color = '#60A5FA';
+      } else {
+        const found = knownDevices.find(d => d.deviceId === selectedDeviceId);
+        const name = found ? found.deviceName : selectedDeviceId;
+        el.innerText = 'Target: 📱 ' + name;
+        el.style.color = '#34D399';
+      }
+    }
+
+    function renderDeviceTabs() {
+      const container = document.getElementById('deviceTabs');
+      if (!container) return;
+
+      let html = '';
+      // "All Devices" tab
+      const isAllActive = (selectedDeviceId === 'all');
+      html += '<div class="dev-tab ' + (isAllActive ? 'active' : '') + '" onclick="selectDevice(\'all\')">';
+      html += '  <span class="dev-dot ' + (knownDevices.some(d => d.online) ? 'online' : 'offline') + '"></span>';
+      html += '  <span>🌐 All Devices (' + knownDevices.length + ')</span>';
+      html += '</div>';
+
+      // Tabs for each individual connected phone
+      for (let i = 0; i < knownDevices.length; i++) {
+        const d = knownDevices[i];
+        const isActive = (selectedDeviceId === d.deviceId);
+        html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + d.deviceId + '\')">';
+        html += '  <span class="dev-dot ' + (d.online ? 'online' : 'offline') + '"></span>';
+        html += '  <span>📱 ' + (d.deviceName || d.deviceId) + (d.online ? ' (Online)' : '') + '</span>';
+        html += '</div>';
+      }
+
+      container.innerHTML = html;
+    }
+
     function refreshLiveImg() {
       const liveImg = document.getElementById('liveImg');
       if (liveImg) {
-        liveImg.src = '/api/screenshot/latest?t=' + Date.now();
+        let url = '/api/screenshot/latest?t=' + Date.now();
+        if (selectedDeviceId !== 'all') {
+          url += '&deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        liveImg.src = url;
       }
     }
 
@@ -439,16 +574,17 @@
 
     async function sendCmd(action) {
       try {
-        const res = await fetch('/api/cmd/' + action, { method: 'POST' });
+        let url = '/api/cmd/' + action + '?target=' + encodeURIComponent(selectedDeviceId);
+        const res = await fetch(url, { method: 'POST' });
         const data = await res.json();
-        showToast(data.message || 'Command sent! Waiting for phone…', false);
+        showToast(data.message || 'Command queued!', false);
 
-        // Aggressively poll to update UI
+        // Quick polling to refresh status
         let pollAttempts = 0;
         const quickPoll = setInterval(async function() {
           pollAttempts++;
           try {
-            const r = await fetch('/api/status');
+            const r = await fetch('/api/status?deviceId=' + encodeURIComponent(selectedDeviceId));
             const d = await r.json();
             updateUI(d);
           } catch (_) {}
@@ -461,20 +597,16 @@
       }
     }
 
-    async function syncAllFromPhone() {
-      showToast('Instructing phone to sync all private captures… 🔄', false);
-      await sendCmd('sync_all');
-    }
-
     async function deletePhoneImages() {
-      if (!confirm('Are you sure you want to delete all stored screenshots from the phone?\nThis will clear the phone private storage completely.')) {
+      const targetName = (selectedDeviceId === 'all') ? 'ALL connected phones' : ('phone (' + selectedDeviceId + ')');
+      if (!confirm('Are you sure you want to delete stored private screenshots from ' + targetName + '?')) {
         return;
       }
       showToast('Sending delete command to phone… 🧹', false);
       await sendCmd('delete_phone_images');
       setTimeout(async function() {
         try {
-          const r = await fetch('/api/status');
+          const r = await fetch('/api/status?deviceId=' + encodeURIComponent(selectedDeviceId));
           const d = await r.json();
           updateUI(d);
         } catch (_) {}
@@ -482,10 +614,11 @@
     }
 
     async function deletePhoneMeetings() {
-      if (!confirm('Delete all meeting voice notes and recordings from the phone?\nThis cannot be undone.')) {
+      const targetName = (selectedDeviceId === 'all') ? 'ALL connected phones' : ('phone (' + selectedDeviceId + ')');
+      if (!confirm('Delete all meeting notes and voice recordings from ' + targetName + '?')) {
         return;
       }
-      showToast('Instructing phone to delete private meeting files… 🧹', false);
+      showToast('Instructing phone to delete meeting notes… 🧹', false);
       await sendCmd('meeting_delete_all');
     }
 
@@ -503,11 +636,16 @@
     }
 
     async function deleteAllServerImages() {
-      if (!confirm('Delete ALL images saved on the server?\nThis cannot be undone!')) return;
+      const targetName = (selectedDeviceId === 'all') ? 'ALL server images' : ('images from ' + selectedDeviceId);
+      if (!confirm('Delete ' + targetName + ' on the server?\nThis cannot be undone!')) return;
       try {
-        const res = await fetch('/api/images/all', { method: 'DELETE' });
+        let url = '/api/images/all';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url, { method: 'DELETE' });
         const data = await res.json();
-        showToast(data.message || 'All server images deleted', false);
+        showToast(data.message || 'Images deleted', false);
         loadGallery();
         refreshLiveImg();
       } catch (e) {
@@ -528,11 +666,16 @@
     }
 
     async function deleteAllServerMeetings() {
-      if (!confirm('Delete ALL meeting voice notes and recordings on the server?')) return;
+      const targetName = (selectedDeviceId === 'all') ? 'ALL meetings' : ('meetings from ' + selectedDeviceId);
+      if (!confirm('Delete ' + targetName + ' on the server?')) return;
       try {
-        const res = await fetch('/api/meetings/all', { method: 'DELETE' });
+        let url = '/api/meetings/all';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url, { method: 'DELETE' });
         const data = await res.json();
-        showToast(data.message || 'All meetings deleted', false);
+        showToast(data.message || 'Meetings deleted', false);
         loadMeetings();
       } catch (e) {
         showToast('Error: ' + e.message, true);
@@ -544,21 +687,22 @@
       if (!meeting) return;
 
       let md = '# ' + meeting.title + '\n\n';
+      md += '- **Device:** ' + (meeting.deviceName || meeting.deviceId || 'Unknown') + '\n';
       md += '- **Start Time:** ' + meeting.startTime + '\n';
       md += '- **Duration:** ' + formatDuration(meeting.durationSeconds) + '\n\n';
       
       md += '## 📋 Executive Summary\n';
       md += (meeting.notes.summary || 'No summary available.') + '\n\n';
 
-      if (meeting.notes.keyPoints && meeting.notes.keyPoints.length > 0) {
-        md += '## 📌 Key Discussion Points\n';
-        meeting.notes.keyPoints.forEach(p => md += '- ' + p + '\n');
-        md += '\n';
-      }
-
       if (meeting.notes.actionItems && meeting.notes.actionItems.length > 0) {
         md += '## ✅ Action Items & Tasks\n';
         meeting.notes.actionItems.forEach(a => md += '- [ ] ' + a + '\n');
+        md += '\n';
+      }
+
+      if (meeting.notes.keyPoints && meeting.notes.keyPoints.length > 0) {
+        md += '## 📌 Key Discussion Points\n';
+        meeting.notes.keyPoints.forEach(p => md += '- ' + p + '\n');
         md += '\n';
       }
 
@@ -591,7 +735,11 @@
 
     async function loadMeetings() {
       try {
-        const res = await fetch('/api/meetings');
+        let url = '/api/meetings';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url);
         const data = await res.json();
         globalMeetingsData = data.meetings || [];
         const grid = document.getElementById('meetingsGrid');
@@ -599,7 +747,7 @@
         document.getElementById('valMeetings').innerText = (data.count || 0) + ' Notes';
 
         if (!data.meetings || data.meetings.length === 0) {
-          grid.innerHTML = '<div class="empty-state">No meeting notes recorded yet. Tap <b>"🎙️ Record Meeting Note"</b> above to start!</div>';
+          grid.innerHTML = '<div class="empty-state">No meeting notes recorded yet for this view. Tap <b>"🎙️ Record Meeting Note"</b> to start!</div>';
           return;
         }
 
@@ -609,6 +757,7 @@
           html += '<div class="meeting-card">';
           html += '  <div class="meeting-header">';
           html += '    <div>';
+          html += '      <span class="device-chip">📱 ' + (m.deviceName || m.deviceId || 'Phone') + '</span>';
           html += '      <div class="meeting-title">' + (m.title || m.id) + '</div>';
           html += '      <div class="meeting-time">📅 ' + m.startTime + '</div>';
           html += '    </div>';
@@ -669,14 +818,18 @@
 
     async function loadGallery() {
       try {
-        const res = await fetch('/api/images');
+        let url = '/api/images';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url);
         const data = await res.json();
         const grid = document.getElementById('galleryGrid');
         document.getElementById('galleryCount').innerText = data.count || 0;
         document.getElementById('valServerStorage').innerText = (data.count || 0) + ' Images';
 
         if (!data.images || data.images.length === 0) {
-          grid.innerHTML = '<div class="empty-state">No images stored yet. Tap "📸 Take Remote Screenshot" or "🔄 Sync All from Phone"!</div>';
+          grid.innerHTML = '<div class="empty-state">No images stored yet for this view. Tap "📸 Take Remote Screenshot"!</div>';
           return;
         }
 
@@ -689,6 +842,7 @@
           html += '  </div>';
           html += '  <div class="img-info">';
           html += '    <div>';
+          html += '      <span class="device-chip">📱 ' + (img.deviceName || img.deviceId || 'Phone') + '</span>';
           html += '      <div class="img-name">' + img.filename + '</div>';
           html += '      <div class="img-meta">' + img.time + ' • ' + img.size + '</div>';
           html += '    </div>';
@@ -710,6 +864,17 @@
     function updateUI(data) {
       if (!data) return;
 
+      // Update connected devices tabs if devices list changed
+      if (data.devices) {
+        const prevJson = JSON.stringify(knownDevices.map(d => ({ id: d.deviceId, on: d.online })));
+        const newJson = JSON.stringify(data.devices.map(d => ({ id: d.deviceId, on: d.online })));
+        knownDevices = data.devices;
+        if (prevJson !== newJson) {
+          renderDeviceTabs();
+          updateTargetIndicator();
+        }
+      }
+
       // Auto-refresh Live Preview and Gallery whenever a new screenshot arrives
       if (data.lastSavedScreenshot && data.lastSavedScreenshot !== lastKnownScreenshot) {
         lastKnownScreenshot = data.lastSavedScreenshot;
@@ -730,12 +895,12 @@
 
       const badge = document.getElementById('connBadge');
       if (badge) {
-        if (data.online) {
-          badge.innerText = '● Phone Online (' + (data.secondsSinceLastSeen != null ? data.secondsSinceLastSeen : 0) + 's ago)';
+        const activeCount = data.activeOnlineCount || (data.online ? 1 : 0);
+        if (activeCount > 0) {
+          badge.innerText = '● ' + activeCount + ' Phone(s) Online';
           badge.className = 'badge online';
         } else {
-          const sec = data.secondsSinceLastSeen != null ? ' (' + data.secondsSinceLastSeen + 's ago)' : '';
-          badge.innerText = '● Phone Offline' + sec;
+          badge.innerText = '● Phones Offline';
           badge.className = 'badge';
         }
       }
@@ -804,7 +969,11 @@
     // Auto poll status every 3 seconds
     setInterval(async function() {
       try {
-        const res = await fetch('/api/status');
+        let url = '/api/status';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url);
         const data = await res.json();
         updateUI(data);
       } catch (_) {}
