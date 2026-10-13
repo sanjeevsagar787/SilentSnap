@@ -321,6 +321,13 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun isAppIconHidden(promise: Promise) {
         try {
+            // Check SharedPreferences first (survives app kill from flag=0 below)
+            val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+            if (prefs.contains("app_icon_hidden")) {
+                promise.resolve(prefs.getBoolean("app_icon_hidden", false))
+                return
+            }
+            // Fallback: check component state directly
             val pm = reactApplicationContext.packageManager
             val componentName = ComponentName(reactApplicationContext, "com.silentsnap.MainActivityAlias")
             val state = pm.getComponentEnabledSetting(componentName)
@@ -340,8 +347,23 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             }
-            pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
-            promise.resolve(true)
+
+            // Persist state in SharedPreferences (survives the process kill when hiding)
+            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("app_icon_hidden", hidden).apply()
+
+            if (hidden) {
+                // Resolve promise BEFORE the component change since flag=0 may kill the process
+                promise.resolve(true)
+                // Use flag 0 (not DONT_KILL_APP) to force Samsung One UI / OEM launchers
+                // to immediately refresh the app drawer and remove the icon.
+                // The app process may restart, but the user expects it to "disappear".
+                pm.setComponentEnabledSetting(componentName, newState, 0)
+            } else {
+                // When restoring, keep DONT_KILL_APP so the app stays alive
+                pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
+                promise.resolve(true)
+            }
         } catch (e: Exception) {
             promise.reject("SET_ICON_STATE_ERROR", e.message, e)
         }
