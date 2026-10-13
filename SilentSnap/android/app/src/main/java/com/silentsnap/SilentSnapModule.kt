@@ -352,18 +352,8 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
                 .edit().putBoolean("app_icon_hidden", hidden).apply()
 
-            if (hidden) {
-                // Resolve promise BEFORE the component change since flag=0 may kill the process
-                promise.resolve(true)
-                // Use flag 0 (not DONT_KILL_APP) to force Samsung One UI / OEM launchers
-                // to immediately refresh the app drawer and remove the icon.
-                // The app process may restart, but the user expects it to "disappear".
-                pm.setComponentEnabledSetting(componentName, newState, 0)
-            } else {
-                // When restoring, keep DONT_KILL_APP so the app stays alive
-                pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
-                promise.resolve(true)
-            }
+            pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
+            promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("SET_ICON_STATE_ERROR", e.message, e)
         }

@@ -351,14 +351,17 @@ function App(): React.JSX.Element {
   const handleToggleHideAppIcon = useCallback(async (shouldHide: boolean) => {
     if (shouldHide) {
       Alert.alert(
-        '🕶️ Hide App Icon from Launcher?',
-        'SilentSnap will disappear from your Home Screen & App Drawer!\n\n' +
-          'To reopen the app anytime:\n' +
-          '1. 📞 Dial *#*#7627#*#* (*#*#SNAP#*#*) in Phone app\n' +
-          '2. 🌐 Open link: silentsnap://open in Chrome\n' +
-          '3. ⚙️ Go to Android Settings ➔ Accessibility ➔ SilentSnap\n' +
-          '4. 🔔 Tap notification (if background service is ON)\n\n' +
-          'Do you want to hide the app icon now?',
+        '🕶️ Stealth Mode: Hide App Icon',
+        'To hide SilentSnap completely from your Home Screen & App Drawer:\n\n' +
+          '📱 On Samsung Galaxy (Recommended):\n' +
+          '1. Pinch/Long-press Home screen ➔ Settings ⚙️\n' +
+          '2. Tap "Hide apps on Home and Apps screens"\n' +
+          '3. Select SilentSnap ➔ Done!\n\n' +
+          '🔑 How to Reopen Anytime:\n' +
+          '• 🌐 Chrome/Browser: open "silentsnap://open"\n' +
+          '• 🔔 Tap ongoing notification (if service is ON)\n' +
+          '• ⚙️ Phone Settings ➔ Apps ➔ SilentSnap ➔ Open\n\n' +
+          'Do you also want to disable the launcher icon component now?',
         [
           {text: 'Cancel', style: 'cancel'},
           {
@@ -369,7 +372,7 @@ function App(): React.JSX.Element {
                 await SilentSnapModule.setAppIconHidden(true);
                 setIsIconHidden(true);
                 ToastAndroid.show(
-                  'App icon hidden! Reopen with dialer *#*#7627#*#*',
+                  'Icon disabled! Open anytime via silentsnap://open',
                   ToastAndroid.LONG,
                 );
               } catch (e: any) {
@@ -680,7 +683,7 @@ function App(): React.JSX.Element {
                   )}
                 </View>
                 <Text style={styles.cardDesc}>
-                  Hides SilentSnap from Home Screen & Drawer. Launch anytime via dialer *#*#7627#*#* or link silentsnap://open.
+                  Completely hide SilentSnap from Home Screen & Drawer. Reopen anytime via silentsnap://open or notification.
                 </Text>
               </View>
               <Switch
@@ -691,14 +694,16 @@ function App(): React.JSX.Element {
               />
             </View>
 
-            {isIconHidden && (
-              <View style={styles.stealthGuideBox}>
-                <Text style={styles.stealthGuideTitle}>🔑 How to Reopen SilentSnap:</Text>
-                <Text style={styles.stealthGuideStep}>• 📞 Phone: Dial <Text style={styles.codeText}>*#*#7627#*#*</Text></Text>
-                <Text style={styles.stealthGuideStep}>• 🌐 Browser: Open <Text style={styles.codeText}>silentsnap://open</Text></Text>
-                <Text style={styles.stealthGuideStep}>• ⚙️ Settings: Accessibility ➔ SilentSnap</Text>
-              </View>
-            )}
+            <View style={styles.stealthGuideBox}>
+              <Text style={styles.stealthGuideTitle}>📱 100% Guaranteed on Samsung (One UI):</Text>
+              <Text style={styles.stealthGuideStep}>1. Long-press Home Screen ➔ Settings ⚙️</Text>
+              <Text style={styles.stealthGuideStep}>2. Tap <Text style={styles.guideHighlight}>"Hide apps on Home and Apps screens"</Text></Text>
+              <Text style={styles.stealthGuideStep}>3. Select <Text style={styles.guideHighlight}>SilentSnap</Text> ➔ Done! (Zero trace in launcher)</Text>
+              <Text style={[styles.stealthGuideTitle, {marginTop: 6}]}>🔑 How to Reopen Anytime:</Text>
+              <Text style={styles.stealthGuideStep}>• 🌐 Chrome / Browser: type <Text style={styles.codeText}>silentsnap://open</Text></Text>
+              <Text style={styles.stealthGuideStep}>• 🔔 Tap ongoing notification (if background service is ON)</Text>
+              <Text style={styles.stealthGuideStep}>• ⚙️ Settings ➔ Apps ➔ SilentSnap ➔ Open</Text>
+            </View>
           </Animated.View>
 
           {/* 🌐 Remote Web Dashboard & REST API */}
