@@ -79,6 +79,39 @@
     .dev-dot { width: 8px; height: 8px; border-radius: 50%; }
     .dev-dot.online { background: #10B981; }
     .dev-dot.offline { background: #64748B; }
+    .tab-close {
+      margin-left: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.55;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-close:hover {
+      opacity: 1;
+      background: rgba(239, 68, 68, 0.4);
+      color: #FF8A80;
+    }
+    .btn-clear-stale {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: #1E293B;
+      color: #94A3B8;
+      border: 1px dashed #475569;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-clear-stale:hover {
+      background: #334155;
+      color: #F87171;
+      border-color: #EF4444;
+    }
 
     .grid {
       display: grid;
@@ -529,6 +562,8 @@
       html += '  <span>🌐 All Devices (' + knownDevices.length + ')</span>';
       html += '</div>';
 
+      const hasOffline = knownDevices.some(d => !d.online);
+
       // Tabs for each individual connected phone
       for (let i = 0; i < knownDevices.length; i++) {
         const d = knownDevices[i];
@@ -536,10 +571,49 @@
         html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + d.deviceId + '\')">';
         html += '  <span class="dev-dot ' + (d.online ? 'online' : 'offline') + '"></span>';
         html += '  <span>📱 ' + (d.deviceName || d.deviceId) + (d.online ? ' (Online)' : '') + '</span>';
+        html += '  <span class="tab-close" onclick="event.stopPropagation(); removeDevice(\'' + d.deviceId + '\', \'' + (d.deviceName || d.deviceId) + '\')" title="Remove this device from list">✕</span>';
         html += '</div>';
       }
 
+      if (hasOffline) {
+        html += '<button class="btn-clear-stale" onclick="clearOfflineDevices()" title="Remove inactive or dummy test devices">🧹 Clear Offline (' + knownDevices.filter(d => !d.online).length + ')</button>';
+      }
+
       container.innerHTML = html;
+    }
+
+    async function removeDevice(devId, devName) {
+      if (!confirm('Remove device "' + devName + '" (' + devId + ') from the list?')) return;
+      try {
+        const res = await fetch('/api/devices/' + encodeURIComponent(devId), { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'Device removed', false);
+        if (selectedDeviceId === devId) {
+          selectedDeviceId = 'all';
+        }
+        knownDevices = knownDevices.filter(d => d.deviceId !== devId);
+        renderDeviceTabs();
+        updateTargetIndicator();
+        const r = await fetch('/api/status');
+        const s = await r.json();
+        updateUI(s);
+      } catch (e) {
+        showToast('Error removing device: ' + e.message, true);
+      }
+    }
+
+    async function clearOfflineDevices() {
+      if (!confirm('Clear all offline and inactive devices from the dashboard?')) return;
+      try {
+        const res = await fetch('/api/devices/clear-offline', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || 'Offline devices cleared', false);
+        const r = await fetch('/api/status');
+        const s = await r.json();
+        updateUI(s);
+      } catch (e) {
+        showToast('Error clearing offline devices: ' + e.message, true);
+      }
     }
 
     function refreshLiveImg() {

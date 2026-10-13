@@ -235,6 +235,32 @@ app.post('/api/cmd/:action', (req, res) => {
   });
 });
 
+// Remove a single device (e.g. dummy test device)
+app.delete('/api/devices/:deviceId', (req, res) => {
+  const { deviceId } = req.params;
+  if (devices[deviceId]) {
+    delete devices[deviceId];
+    console.log(`[SilentSnap] 🗑️ Removed device: ${deviceId}`);
+    return res.json({ success: true, message: `Device removed: ${deviceId}` });
+  }
+  res.json({ success: true, message: 'Device not found' });
+});
+
+// Clear all offline or dummy test devices
+app.post('/api/devices/clear-offline', (req, res) => {
+  const now = Date.now();
+  let cleared = 0;
+  for (const [id, dev] of Object.entries(devices)) {
+    const isOnline = dev.lastSeen && (now - dev.lastSeen < 60000);
+    if (!isOnline) {
+      delete devices[id];
+      cleared++;
+    }
+  }
+  console.log(`[SilentSnap] 🧹 Cleared ${cleared} offline/dummy device(s)`);
+  res.json({ success: true, clearedCount: cleared, message: `Cleared ${cleared} offline device(s)` });
+});
+
 // Status Endpoint (Returns all devices & overall summary)
 app.get('/api/status', (req, res) => {
   const now = Date.now();
