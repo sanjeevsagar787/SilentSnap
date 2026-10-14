@@ -138,13 +138,7 @@ object LiveAudioManager {
                         val ws = activeWebSocket
                         if (ws != null && isWsConnected) {
                             val byteString = chunkBuffer.toByteString(0, read)
-                            val sent = ws.send(byteString)
-                            if (!sent) {
-                                triggerReconnect()
-                            }
-                        } else {
-                            // If socket dropped or reconnecting, ensure connection attempt is active
-                            triggerReconnect()
+                            ws.send(byteString)
                         }
                     } else if (read < 0) {
                         Log.w(TAG, "AudioRecord read returned error code: $read")
@@ -217,7 +211,7 @@ object LiveAudioManager {
 
     private fun connectWebSocket() {
         val client = okHttpClient ?: return
-        if (currentWsUrl.isEmpty()) return
+        if (currentWsUrl.isEmpty() || !isStreaming) return
 
         Log.i(TAG, "Connecting live audio WebSocket to: $currentWsUrl")
         val request = Request.Builder().url(currentWsUrl).build()
@@ -233,7 +227,7 @@ object LiveAudioManager {
                 Log.w(TAG, "Live audio WebSocket error: ${t.message}")
                 isWsConnected = false
                 if (isStreaming) {
-                    triggerReconnect()
+                    scheduleReconnect()
                 }
             }
 
@@ -241,23 +235,20 @@ object LiveAudioManager {
                 Log.i(TAG, "Live audio WebSocket closed (code=$code, reason=$reason)")
                 isWsConnected = false
                 if (isStreaming && code != 1000) {
-                    triggerReconnect()
+                    scheduleReconnect()
                 }
             }
         })
     }
 
-    private fun triggerReconnect() {
-        if (!isStreaming || isReconnecting) return
+    private fun scheduleReconnect() {
+        if (!isStreaming || isReconnecting || isWsConnected) return
         isReconnecting = true
         Thread {
             try {
-                Thread.sleep(1500)
-                if (isStreaming) {
-                    Log.i(TAG, "Attempting WebSocket auto-reconnect...")
-                    try {
-                        activeWebSocket?.cancel()
-                    } catch (_: Exception) {}
+                Thread.sleep(2500)
+                if (isStreaming && !isWsConnected) {
+                    Log.i(TAG, "Reconnecting live audio WebSocket...")
                     connectWebSocket()
                 }
             } catch (_: InterruptedException) {

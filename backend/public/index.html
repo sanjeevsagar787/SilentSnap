@@ -1002,7 +1002,7 @@
         // Run AudioContext at native hardware sample rate (44.1k/48k) for glitch-free soundcard playback
         audioCtx = new AudioContextClass();
         gainNode = audioCtx.createGain();
-        gainNode.gain.value = 1.0;
+        gainNode.gain.value = 1.4;
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 256;
         gainNode.connect(analyserNode);
@@ -1162,16 +1162,16 @@
       source.connect(gainNode);
 
       const now = audioCtx.currentTime;
-      const JITTER_BUFFER_SEC = 0.12; // 120ms jitter cushion: perfectly smooth over WAN/Cloudflare/Render
-      const MAX_LATENCY_TOLERANCE = 0.40; // 400ms max threshold before gently resyncing
+      const JITTER_BUFFER_SEC = 0.20; // 200ms rock-solid cushion for intercontinental / Render cloud streaming
+      const MAX_LATENCY_TOLERANCE = 0.50; // 500ms max latency threshold
 
-      // If buffer ran dry (gap/underrun), restart with smooth jitter cushion
+      // If playback buffer ran dry (gap occurred), restart with clean jitter cushion
       if (nextAudioPlayTime < now) {
         nextAudioPlayTime = now + JITTER_BUFFER_SEC;
       }
-      // If latency drifted (>400ms), gently sync back
+      // If network delivered an excessive burst (>500ms ahead), drop this frame to prevent buffer pileup
       else if (nextAudioPlayTime - now > MAX_LATENCY_TOLERANCE) {
-        nextAudioPlayTime = now + JITTER_BUFFER_SEC;
+        return;
       }
 
       const currentLatencyMs = Math.max(0, Math.round((nextAudioPlayTime - now) * 1000));
