@@ -49,6 +49,12 @@ const devices = {};
 let globalLatestScreenshot = null;
 let globalLatestScreenshotBytes = null;
 
+// Real-Time Live Screen In-Memory Relay (Zero Disk Wear)
+let globalLatestLiveFrameBytes = null;
+let globalLatestLiveDeviceId = null;
+let globalLastLiveFrameTime = null;
+const liveStreamListeners = {}; // deviceId -> [sendFrameFn]
+
 // ==========================================
 // Phone Endpoints (Called by Android devices)
 // ==========================================
@@ -138,6 +144,50 @@ app.post('/api/phone/upload', (req, res) => {
   res.json({ success: true, message: 'Screenshot uploaded and stored' });
 });
 
+// Phone Upload Live Screen Frame (High-Speed In-Memory Relay)
+app.post('/api/phone/live_frame', (req, res) => {
+  const { imageBase64, deviceId, deviceName, deviceModel, timestamp } = req.body;
+  const devId = deviceId || 'default_device';
+  const now = Date.now();
+
+  if (!devices[devId]) {
+    devices[devId] = {
+      deviceId: devId,
+      deviceName: deviceName || 'Android Device',
+      deviceModel: deviceModel || '',
+      commandQueue: [],
+      latestScreenshot: null
+    };
+  }
+
+  devices[devId].lastSeen = now;
+  devices[devId].lastLiveFrameTime = now;
+
+  if (imageBase64) {
+    const buf = Buffer.from(imageBase64, 'base64');
+    devices[devId].latestLiveFrameBytes = buf;
+    globalLatestLiveFrameBytes = buf;
+    globalLatestLiveDeviceId = devId;
+    globalLastLiveFrameTime = now;
+
+    // Dispatch to device-specific listeners
+    if (liveStreamListeners[devId] && liveStreamListeners[devId].length > 0) {
+      liveStreamListeners[devId].forEach(listener => {
+        try { listener(buf); } catch (_) {}
+      });
+    }
+
+    // Dispatch to global listeners ('all')
+    if (liveStreamListeners['__global__'] && liveStreamListeners['__global__'].length > 0) {
+      liveStreamListeners['__global__'].forEach(listener => {
+        try { listener(buf); } catch (_) {}
+      });
+    }
+  }
+
+  res.json({ success: true, timestamp: now });
+});
+
 // Phone Upload Meeting Note & Audio
 app.post('/api/phone/upload_meeting', (req, res) => {
   try {
@@ -191,7 +241,10 @@ app.post('/api/cmd/:action', (req, res) => {
     'meeting_start',
     'meeting_stop',
     'meeting_sync_all',
-    'meeting_delete_all'
+    'meeting_delete_all',
+    'live_screen_start',
+    'live_screen_stop',
+    'live_screen_heartbeat'
   ];
 
   if (!validActions.includes(action)) {
@@ -233,6 +286,32 @@ app.post('/api/cmd/:action', (req, res) => {
     target,
     queuedCount
   });
+});
+
+// Remove a single device (e.g. dummy test device)
+app.delete('/api/devices/:deviceId', (req, res) => {
+  const { deviceId } = req.params;
+  if (devices[deviceId]) {
+    delete devices[deviceId];
+    console.log(`[SilentSnap] 🗑️ Removed device: ${deviceId}`);
+    return res.json({ success: true, message: `Device removed: ${deviceId}` });
+  }
+  res.json({ success: true, message: 'Device not found' });
+});
+
+// Clear all offline or dummy test devices
+app.post('/api/devices/clear-offline', (req, res) => {
+  const now = Date.now();
+  let cleared = 0;
+  for (const [id, dev] of Object.entries(devices)) {
+    const isOnline = dev.lastSeen && (now - dev.lastSeen < 60000);
+    if (!isOnline) {
+      delete devices[id];
+      cleared++;
+    }
+  }
+  console.log(`[SilentSnap] 🧹 Cleared ${cleared} offline/dummy device(s)`);
+  res.json({ success: true, clearedCount: cleared, message: `Cleared ${cleared} offline device(s)` });
 });
 
 // Status Endpoint (Returns all devices & overall summary)
@@ -289,7 +368,9 @@ app.get('/api/status', (req, res) => {
     meetingDurationSeconds: selected?.status?.meetingDurationSeconds ?? 0,
     meetingLiveSnippet: selected?.status?.meetingLiveSnippet ?? 'Idle',
     meetingsCount: selected?.status?.meetingsCount ?? 0,
-    lastSavedScreenshot: selected?.latestScreenshot || globalLatestScreenshot || 'None'
+    lastSavedScreenshot: selected?.latestScreenshot || globalLatestScreenshot || 'None',
+    isLiveStreaming: selected?.status?.isLiveStreaming ?? false,
+    hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes)
   });
 });
 
@@ -516,6 +597,111 @@ app.get('/api/screenshot/latest', (req, res) => {
   }
 
   res.status(404).json({ error: 'No screenshot uploaded yet' });
+});
+
+// ==========================================
+// Real-Time Live Screen Streaming Endpoints
+// ==========================================
+
+// 1. Single Live Frame (for lightweight polling / canvas / snapshot)
+app.get('/api/live/frame', (req, res) => {
+  const targetDevice = req.query.deviceId;
+  const now = Date.now();
+
+  let buf = null;
+  if (targetDevice && targetDevice !== 'all' && devices[targetDevice]?.latestLiveFrameBytes) {
+    buf = devices[targetDevice].latestLiveFrameBytes;
+  } else if (globalLatestLiveFrameBytes) {
+    buf = globalLatestLiveFrameBytes;
+  } else if (globalLatestScreenshotBytes) {
+    buf = globalLatestScreenshotBytes;
+  }
+
+  if (!buf) {
+    return res.status(404).json({ error: 'No live frame available' });
+  }
+
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.send(buf);
+});
+
+// 2. Real-Time MJPEG Multipart Stream (Browser renders directly in <img> tag)
+app.get('/api/live/stream', (req, res) => {
+  const targetDevice = req.query.deviceId || 'all';
+
+  res.writeHead(200, {
+    'Content-Type': 'multipart/x-mixed-replace; boundary=--liveframe',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Connection': 'close'
+  });
+
+  const sendFrame = (buf) => {
+    try {
+      res.write(`--liveframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${buf.length}\r\n\r\n`);
+      res.write(buf);
+      res.write('\r\n');
+    } catch (_) {}
+  };
+
+  // Immediately send the latest available frame
+  let currentBuf = (targetDevice !== 'all' && devices[targetDevice]?.latestLiveFrameBytes)
+    ? devices[targetDevice].latestLiveFrameBytes
+    : globalLatestLiveFrameBytes;
+  if (currentBuf) {
+    sendFrame(currentBuf);
+  }
+
+  const listenerKey = (targetDevice === 'all') ? '__global__' : targetDevice;
+  if (!liveStreamListeners[listenerKey]) {
+    liveStreamListeners[listenerKey] = [];
+  }
+  liveStreamListeners[listenerKey].push(sendFrame);
+
+  // Automatically start live stream if device is online
+  if (targetDevice === 'all') {
+    Object.values(devices).forEach(d => d.commandQueue.push('live_screen_start'));
+  } else if (devices[targetDevice]) {
+    devices[targetDevice].commandQueue.push('live_screen_start');
+  }
+
+  req.on('close', () => {
+    if (liveStreamListeners[listenerKey]) {
+      liveStreamListeners[listenerKey] = liveStreamListeners[listenerKey].filter(fn => fn !== sendFrame);
+    }
+  });
+});
+
+// 3. Live Stream Viewer Heartbeat (keeps stream alive on phone)
+app.post('/api/live/heartbeat', (req, res) => {
+  const target = req.query.deviceId || req.body?.deviceId || 'all';
+  if (target === 'all') {
+    Object.values(devices).forEach(d => d.commandQueue.push('live_screen_heartbeat'));
+  } else if (devices[target]) {
+    devices[target].commandQueue.push('live_screen_heartbeat');
+  }
+  res.json({ success: true, timestamp: Date.now() });
+});
+
+// 4. Live Stream Status Endpoint
+app.get('/api/live/status', (req, res) => {
+  const targetDevice = req.query.deviceId;
+  const now = Date.now();
+
+  const dev = (targetDevice && targetDevice !== 'all') ? devices[targetDevice] : null;
+  const lastTime = dev ? dev.lastLiveFrameTime : globalLastLiveFrameTime;
+  const isStreaming = dev ? Boolean(dev.status?.isLiveStreaming) : Object.values(devices).some(d => d.status?.isLiveStreaming);
+  const isFresh = lastTime ? (now - lastTime < 5000) : false;
+
+  res.json({
+    active: isStreaming || isFresh,
+    hasFrame: Boolean(dev ? dev.latestLiveFrameBytes : globalLatestLiveFrameBytes),
+    lastFrameTime: lastTime,
+    secondsSinceLastFrame: lastTime ? Math.round((now - lastTime) / 1000) : null
+  });
 });
 
 // Direct APK Download Endpoint

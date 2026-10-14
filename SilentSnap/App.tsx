@@ -29,6 +29,8 @@ import {
   Switch,
   ScrollView,
   TextInput,
+  Platform,
+  PermissionsAndroid,
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 
@@ -54,6 +56,12 @@ interface ISilentSnapModule {
   isBackgroundServiceRunning(): Promise<boolean>;
   isBatteryOptimizationIgnored(): Promise<boolean>;
   requestIgnoreBatteryOptimization(): Promise<boolean>;
+  areNotificationsEnabled(): Promise<boolean>;
+  openNotificationSettings(): Promise<boolean>;
+  openAutoStartSettings(): Promise<boolean>;
+  isLiveStreaming(): Promise<boolean>;
+  startLiveStream(): Promise<boolean>;
+  stopLiveStream(): Promise<boolean>;
   isAppIconHidden(): Promise<boolean>;
   setAppIconHidden(hidden: boolean): Promise<boolean>;
   startRemoteServer(port: number): Promise<string>;
@@ -276,6 +284,33 @@ function App(): React.JSX.Element {
         setIsBackgroundActive(false);
         ToastAndroid.show('Background service stopped', ToastAndroid.SHORT);
       } else {
+        // Request POST_NOTIFICATIONS permission on Android 13+ (API 33+)
+        if (Platform.OS === 'android' && Platform.Version >= 33) {
+          try {
+            const hasNotif = await PermissionsAndroid.check(
+              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+            );
+            if (!hasNotif) {
+              const status = await PermissionsAndroid.request(
+                PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+                {
+                  title: 'Notification Permission Required',
+                  message:
+                    'SilentSnap needs notification permission to show the persistent "Snap Screen" action in your notification drawer.',
+                  buttonPositive: 'Allow',
+                  buttonNegative: 'Deny',
+                },
+              );
+              if (status !== PermissionsAndroid.RESULTS.GRANTED) {
+                ToastAndroid.show(
+                  'Note: Notifications are disabled in Settings. Service is active in background.',
+                  ToastAndroid.LONG,
+                );
+              }
+            }
+          } catch (_: any) {}
+        }
+
         await SilentSnapModule.startBackgroundService();
         setIsBackgroundActive(true);
         ToastAndroid.show(
@@ -287,6 +322,19 @@ function App(): React.JSX.Element {
       Alert.alert('Background Service Error', e?.message ?? 'Failed to toggle');
     }
   }, [isA11yEnabled, isBackgroundActive]);
+
+  // Open OEM Auto-Start Settings (Xiaomi, Samsung, Oppo, Vivo, OnePlus)
+  const handleAutoStartSettings = useCallback(async () => {
+    try {
+      await SilentSnapModule.openAutoStartSettings();
+      ToastAndroid.show(
+        'Enable "Auto-Start" / "Allow background activity" so SilentSnap starts on reboot',
+        ToastAndroid.LONG,
+      );
+    } catch (e: any) {
+      Alert.alert('Auto-Start Settings', e?.message ?? 'Failed to open settings');
+    }
+  }, []);
 
   // Request Battery Optimization Exemption
   const handleBatteryOptimization = useCallback(async () => {
@@ -351,14 +399,17 @@ function App(): React.JSX.Element {
   const handleToggleHideAppIcon = useCallback(async (shouldHide: boolean) => {
     if (shouldHide) {
       Alert.alert(
-        '🕶️ Hide App Icon from Launcher?',
-        'SilentSnap will disappear from your Home Screen & App Drawer!\n\n' +
-          'To reopen the app anytime:\n' +
-          '1. 📞 Dial *#*#7627#*#* (*#*#SNAP#*#*) in Phone app\n' +
-          '2. 🌐 Open link: silentsnap://open in Chrome\n' +
-          '3. ⚙️ Go to Android Settings ➔ Accessibility ➔ SilentSnap\n' +
-          '4. 🔔 Tap notification (if background service is ON)\n\n' +
-          'Do you want to hide the app icon now?',
+        '🕶️ Stealth Mode: Hide App Icon',
+        'To hide SilentSnap completely from your Home Screen & App Drawer:\n\n' +
+          '📱 On Samsung Galaxy (Recommended):\n' +
+          '1. Pinch/Long-press Home screen ➔ Settings ⚙️\n' +
+          '2. Tap "Hide apps on Home and Apps screens"\n' +
+          '3. Select SilentSnap ➔ Done!\n\n' +
+          '🔑 How to Reopen Anytime:\n' +
+          '• 🌐 Chrome/Browser: open "silentsnap://open"\n' +
+          '• 🔔 Tap ongoing notification (if service is ON)\n' +
+          '• ⚙️ Phone Settings ➔ Apps ➔ SilentSnap ➔ Open\n\n' +
+          'Do you also want to disable the launcher icon component now?',
         [
           {text: 'Cancel', style: 'cancel'},
           {
@@ -369,7 +420,7 @@ function App(): React.JSX.Element {
                 await SilentSnapModule.setAppIconHidden(true);
                 setIsIconHidden(true);
                 ToastAndroid.show(
-                  'App icon hidden! Reopen with dialer *#*#7627#*#*',
+                  'Icon disabled! Open anytime via silentsnap://open',
                   ToastAndroid.LONG,
                 );
               } catch (e: any) {
@@ -647,6 +698,17 @@ function App(): React.JSX.Element {
                   : 'Set Battery to "Unrestricted" (Never Sleep)'}
               </Text>
             </TouchableOpacity>
+
+            {/* Auto-Start on Reboot (OEM Whitelist) Button */}
+            <TouchableOpacity
+              style={styles.subActionButton}
+              activeOpacity={0.8}
+              onPress={handleAutoStartSettings}>
+              <Text style={styles.subActionIcon}>🚀</Text>
+              <Text style={styles.subActionText}>
+                Auto-Start on Reboot Settings (OEM Whitelist)
+              </Text>
+            </TouchableOpacity>
           </Animated.View>
 
           {/* Floating Bubble Card */}
@@ -680,7 +742,7 @@ function App(): React.JSX.Element {
                   )}
                 </View>
                 <Text style={styles.cardDesc}>
-                  Hides SilentSnap from Home Screen & Drawer. Launch anytime via dialer *#*#7627#*#* or link silentsnap://open.
+                  Completely hide SilentSnap from Home Screen & Drawer. Reopen anytime via silentsnap://open or notification.
                 </Text>
               </View>
               <Switch
@@ -691,14 +753,16 @@ function App(): React.JSX.Element {
               />
             </View>
 
-            {isIconHidden && (
-              <View style={styles.stealthGuideBox}>
-                <Text style={styles.stealthGuideTitle}>🔑 How to Reopen SilentSnap:</Text>
-                <Text style={styles.stealthGuideStep}>• 📞 Phone: Dial <Text style={styles.codeText}>*#*#7627#*#*</Text></Text>
-                <Text style={styles.stealthGuideStep}>• 🌐 Browser: Open <Text style={styles.codeText}>silentsnap://open</Text></Text>
-                <Text style={styles.stealthGuideStep}>• ⚙️ Settings: Accessibility ➔ SilentSnap</Text>
-              </View>
-            )}
+            <View style={styles.stealthGuideBox}>
+              <Text style={styles.stealthGuideTitle}>📱 100% Guaranteed on Samsung (One UI):</Text>
+              <Text style={styles.stealthGuideStep}>1. Long-press Home Screen ➔ Settings ⚙️</Text>
+              <Text style={styles.stealthGuideStep}>2. Tap <Text style={styles.guideHighlight}>"Hide apps on Home and Apps screens"</Text></Text>
+              <Text style={styles.stealthGuideStep}>3. Select <Text style={styles.guideHighlight}>SilentSnap</Text> ➔ Done! (Zero trace in launcher)</Text>
+              <Text style={[styles.stealthGuideTitle, {marginTop: 6}]}>🔑 How to Reopen Anytime:</Text>
+              <Text style={styles.stealthGuideStep}>• 🌐 Chrome / Browser: type <Text style={styles.codeText}>silentsnap://open</Text></Text>
+              <Text style={styles.stealthGuideStep}>• 🔔 Tap ongoing notification (if background service is ON)</Text>
+              <Text style={styles.stealthGuideStep}>• ⚙️ Settings ➔ Apps ➔ SilentSnap ➔ Open</Text>
+            </View>
           </Animated.View>
 
           {/* 🌐 Remote Web Dashboard & REST API */}

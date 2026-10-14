@@ -15,6 +15,7 @@ import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -80,6 +81,24 @@ class SilentSnapAccessibilityService : AccessibilityService() {
             CloudSyncManager.start(applicationContext)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start CloudSyncManager in onServiceConnected", e)
+        }
+
+        // Auto-restart BackgroundCaptureService if it was enabled before a process kill
+        // (e.g. from hiding the app icon with flag=0 that forces Samsung launcher refresh)
+        try {
+            val prefs = applicationContext.getSharedPreferences("SilentSnapPrefs", android.content.Context.MODE_PRIVATE)
+            val bgServiceEnabled = prefs.getBoolean("background_service_enabled", false)
+            if (bgServiceEnabled && !BackgroundCaptureService.isRunning) {
+                Log.i(TAG, "Auto-restarting BackgroundCaptureService (was enabled before process restart)")
+                val bgIntent = Intent(applicationContext, BackgroundCaptureService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    applicationContext.startForegroundService(bgIntent)
+                } else {
+                    applicationContext.startService(bgIntent)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to auto-restart BackgroundCaptureService", e)
         }
     }
 
@@ -249,6 +268,91 @@ class SilentSnapAccessibilityService : AccessibilityService() {
                         AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Screenshots taken too rapidly"
                         AccessibilityService.ERROR_TAKE_SCREENSHOT_INVALID_DISPLAY -> "Invalid display"
                         else -> "Screenshot failed (code: $errorCode)"
+                    }
+                    onComplete(false, null, error)
+                }
+            }
+        )
+    }
+
+    /**
+     * Captures a live screen frame directly to in-memory JPEG bytes (ZERO DISK WRITES).
+     * Scales the bitmap down to maxWidth to guarantee low latency over cloud tunnels / Wi-Fi.
+     */
+    fun captureLiveFrame(
+        maxWidth: Int = 720,
+        quality: Int = 70,
+        onComplete: (success: Boolean, jpegBytes: ByteArray?, errorMessage: String?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onComplete(false, null, "Live stream requires Android 11+ (API 30+)")
+            return
+        }
+
+        val mainExecutor = ContextCompat.getMainExecutor(this)
+        takeScreenshot(
+            Display.DEFAULT_DISPLAY,
+            mainExecutor,
+            object : TakeScreenshotCallback {
+                override fun onSuccess(screenshotResult: ScreenshotResult) {
+                    Thread {
+                        var hardwareBuffer: android.hardware.HardwareBuffer? = null
+                        var hwBitmap: Bitmap? = null
+                        var swBitmap: Bitmap? = null
+                        var targetBitmap: Bitmap? = null
+                        try {
+                            hardwareBuffer = screenshotResult.hardwareBuffer
+                            val colorSpace = screenshotResult.colorSpace
+                            hwBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                            if (hwBitmap == null) {
+                                Handler(Looper.getMainLooper()).post {
+                                    onComplete(false, null, "Failed to wrap hardware buffer")
+                                }
+                                return@Thread
+                            }
+
+                            swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            hardwareBuffer.close()
+                            hardwareBuffer = null
+                            hwBitmap.recycle()
+                            hwBitmap = null
+
+                            // Scale down if width exceeds maxWidth to keep network payload small (~30-50KB)
+                            if (swBitmap.width > maxWidth) {
+                                val aspectRatio = swBitmap.height.toFloat() / swBitmap.width.toFloat()
+                                val targetHeight = (maxWidth * aspectRatio).toInt()
+                                targetBitmap = Bitmap.createScaledBitmap(swBitmap, maxWidth, targetHeight, true)
+                            } else {
+                                targetBitmap = swBitmap
+                            }
+
+                            val stream = ByteArrayOutputStream()
+                            targetBitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+                            val jpegBytes = stream.toByteArray()
+
+                            Handler(Looper.getMainLooper()).post {
+                                onComplete(true, jpegBytes, null)
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Error encoding live frame", e)
+                            Handler(Looper.getMainLooper()).post {
+                                onComplete(false, null, e.message ?: "Failed to encode live frame")
+                            }
+                        } finally {
+                            try { hardwareBuffer?.close() } catch (_: Exception) {}
+                            try { hwBitmap?.recycle() } catch (_: Exception) {}
+                            if (targetBitmap != null && targetBitmap !== swBitmap) {
+                                try { targetBitmap.recycle() } catch (_: Exception) {}
+                            }
+                            try { swBitmap?.recycle() } catch (_: Exception) {}
+                        }
+                    }.start()
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    val error = when (errorCode) {
+                        AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Frame rate throttled by OS"
+                        else -> "Live capture failed (code: $errorCode)"
                     }
                     onComplete(false, null, error)
                 }

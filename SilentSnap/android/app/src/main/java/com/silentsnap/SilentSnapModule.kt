@@ -13,6 +13,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import androidx.core.app.NotificationManagerCompat
 
 class SilentSnapModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext), LifecycleEventListener {
@@ -243,17 +244,31 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
         promise.resolve(FloatingCaptureService.isRunning)
     }
 
+    private fun savePref(key: String, value: Boolean) {
+        try {
+            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+                .edit().putBoolean(key, value).apply()
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    reactApplicationContext.createDeviceProtectedStorageContext()
+                        .getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+                        .edit().putBoolean(key, value).apply()
+                } catch (_: Exception) {}
+            }
+        } catch (_: Exception) {}
+    }
+
     @ReactMethod
     fun startBackgroundService(promise: Promise) {
         try {
+            savePref("background_service_enabled", true)
             val intent = Intent(reactApplicationContext, BackgroundCaptureService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 reactApplicationContext.startForegroundService(intent)
             } else {
                 reactApplicationContext.startService(intent)
             }
-            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
-                .edit().putBoolean("background_service_enabled", true).apply()
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("START_BG_ERROR", e.message, e)
@@ -263,10 +278,9 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun stopBackgroundService(promise: Promise) {
         try {
+            savePref("background_service_enabled", false)
             val intent = Intent(reactApplicationContext, BackgroundCaptureService::class.java)
             reactApplicationContext.stopService(intent)
-            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
-                .edit().putBoolean("background_service_enabled", false).apply()
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("STOP_BG_ERROR", e.message, e)
@@ -321,6 +335,13 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun isAppIconHidden(promise: Promise) {
         try {
+            // Check SharedPreferences first (survives app kill from flag=0 below)
+            val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+            if (prefs.contains("app_icon_hidden")) {
+                promise.resolve(prefs.getBoolean("app_icon_hidden", false))
+                return
+            }
+            // Fallback: check component state directly
             val pm = reactApplicationContext.packageManager
             val componentName = ComponentName(reactApplicationContext, "com.silentsnap.MainActivityAlias")
             val state = pm.getComponentEnabledSetting(componentName)
@@ -340,6 +361,11 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             }
+
+            // Persist state in SharedPreferences (survives the process kill when hiding)
+            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("app_icon_hidden", hidden).apply()
+
             pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
             promise.resolve(true)
         } catch (e: Exception) {
@@ -422,5 +448,126 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun isCloudConnected(promise: Promise) {
         promise.resolve(CloudSyncManager.isConnected())
+    }
+
+    @ReactMethod
+    fun areNotificationsEnabled(promise: Promise) {
+        try {
+            val manager = NotificationManagerCompat.from(reactApplicationContext)
+            promise.resolve(manager.areNotificationsEnabled())
+        } catch (e: Exception) {
+            promise.reject("NOTIF_CHECK_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun openNotificationSettings(promise: Promise) {
+        try {
+            val intent = Intent().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                    putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName)
+                } else {
+                    action = "android.settings.APP_NOTIFICATION_SETTINGS"
+                    putExtra("app_package", reactApplicationContext.packageName)
+                    putExtra("app_uid", reactApplicationContext.applicationInfo.uid)
+                }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            reactApplicationContext.startActivity(intent)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("SETTINGS_OPEN_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun openAutoStartSettings(promise: Promise) {
+        val intents = listOf(
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+            Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.bootstart.BootStartActivity")),
+            Intent().setComponent(ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"))
+        )
+
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                reactApplicationContext.startActivity(intent)
+                promise.resolve(true)
+                return
+            } catch (_: Exception) {}
+        }
+
+        try {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${reactApplicationContext.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            reactApplicationContext.startActivity(fallback)
+            promise.resolve(false)
+        } catch (e: Exception) {
+            promise.reject("AUTOSTART_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun isLiveStreaming(promise: Promise) {
+        promise.resolve(CloudSyncManager.isLiveStreaming)
+    }
+
+    @ReactMethod
+    fun startLiveStream(promise: Promise) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                promise.reject("UNSUPPORTED_VERSION", "Live screen streaming requires Android 11+ (API 30+)")
+                return
+            }
+
+            if (!SilentSnapAccessibilityService.isServiceRunning) {
+                promise.reject("A11Y_NOT_ACTIVE", "Accessibility Service must be enabled to stream the screen")
+                return
+            }
+
+            val serverUrl = CloudSyncManager.getServerUrl(reactApplicationContext)
+            if (serverUrl.isEmpty()) {
+                promise.reject("NO_SERVER_URL", "Server URL is not configured")
+                return
+            }
+
+            // Ensure background service is running to prevent OS sleep / process termination
+            if (!BackgroundCaptureService.isRunning) {
+                try {
+                    val intent = Intent(reactApplicationContext, BackgroundCaptureService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        reactApplicationContext.startForegroundService(intent)
+                    } else {
+                        reactApplicationContext.startService(intent)
+                    }
+                } catch (_: Exception) {}
+            }
+
+            CloudSyncManager.startLiveStreaming(reactApplicationContext, serverUrl)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("LIVE_START_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun stopLiveStream(promise: Promise) {
+        try {
+            CloudSyncManager.stopLiveStreaming()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("LIVE_STOP_ERROR", e.message, e)
+        }
     }
 }

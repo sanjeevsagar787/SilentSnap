@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.UserManager
 import android.util.Log
 
 /**
@@ -29,17 +30,44 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
+            "android.intent.action.REBOOT",
             Intent.ACTION_MY_PACKAGE_REPLACED
         )
 
         if (action in validActions) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            // Support Direct Boot (before user unlocks with PIN/pattern)
+            val directBootContext = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    context.createDeviceProtectedStorageContext()
+                } catch (_: Exception) {
+                    context
+                }
+            } else {
+                context
+            }
+
+            var prefs = directBootContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+            // If not found in device-protected storage, check credential storage if unlocked
+            val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
+            val isUnlocked = userManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N || userManager.isUserUnlocked
+
+            if (!prefs.contains(KEY_BG_SERVICE_ENABLED) && isUnlocked) {
+                try {
+                    val normalPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    if (normalPrefs.contains(KEY_BG_SERVICE_ENABLED)) {
+                        prefs = normalPrefs
+                    }
+                } catch (_: Exception) {}
+            }
 
             // Default to true if user previously activated background service or on first run
             val bgEnabled = prefs.getBoolean(KEY_BG_SERVICE_ENABLED, true)
             val remoteEnabled = prefs.getBoolean(KEY_REMOTE_SERVER_ENABLED, true)
 
-            if (bgEnabled) {
+            Log.i(TAG, "Boot auto-start: bgEnabled=$bgEnabled, remoteEnabled=$remoteEnabled, isUnlocked=$isUnlocked")
+
+            if (bgEnabled && !BackgroundCaptureService.isRunning) {
                 try {
                     val serviceIntent = Intent(context, BackgroundCaptureService::class.java)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -47,26 +75,28 @@ class BootReceiver : BroadcastReceiver() {
                     } else {
                         context.startService(serviceIntent)
                     }
-                    Log.i(TAG, "BackgroundCaptureService auto-started on boot")
+                    Log.i(TAG, "BackgroundCaptureService auto-started on boot successfully")
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to start BackgroundCaptureService on boot", e)
                 }
             }
 
-            if (remoteEnabled) {
-                try {
-                    RemoteHttpServer.start(context, 8080)
-                    Log.i(TAG, "RemoteHttpServer auto-started on boot at port 8080")
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start RemoteHttpServer on boot", e)
+            if (isUnlocked) {
+                if (remoteEnabled && !RemoteHttpServer.isRunning) {
+                    try {
+                        RemoteHttpServer.start(context, 8080)
+                        Log.i(TAG, "RemoteHttpServer auto-started on boot at port 8080")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to start RemoteHttpServer on boot", e)
+                    }
                 }
-            }
 
-            // Also restore Cloud Sync with hosted Node.js server
-            try {
-                CloudSyncManager.start(context)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to start CloudSyncManager on boot", e)
+                // Also restore Cloud Sync with hosted Node.js server
+                try {
+                    CloudSyncManager.start(context)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to start CloudSyncManager on boot", e)
+                }
             }
         }
     }
