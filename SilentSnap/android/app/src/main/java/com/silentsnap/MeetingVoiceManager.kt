@@ -23,6 +23,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 
 /**
  * Pure Offline On-Device Meeting Voice Notes & Call Transcription Manager.
@@ -104,6 +107,15 @@ object MeetingVoiceManager {
         }
 
         val appContext = context.applicationContext
+        val hasMicPermission = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasMicPermission) {
+            Log.w(TAG, "Cannot start meeting audio: RECORD_AUDIO permission not granted")
+        }
+
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
         val meetingId = "meeting_$timeStamp"
         currentMeetingId = meetingId
@@ -115,11 +127,18 @@ object MeetingVoiceManager {
         currentAudioFile = File(meetingsDir, "$meetingId.m4a")
         currentJsonFile = File(meetingsDir, "$meetingId.json")
 
-        // 1. Start Audio Recording (.m4a AAC)
-        try {
-            startMediaRecorder(appContext, currentAudioFile!!)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start MediaRecorder", e)
+        // Start dedicated foreground service only if permission is granted
+        if (hasMicPermission) {
+            MeetingRecordingService.start(appContext)
+        }
+
+        // 1. Start Audio Recording (.m4a AAC) if permission granted
+        if (hasMicPermission) {
+            try {
+                startMediaRecorder(appContext, currentAudioFile!!)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start MediaRecorder", e)
+            }
         }
 
         // 2. Start On-Device SpeechRecognizer on UI Thread
@@ -142,6 +161,9 @@ object MeetingVoiceManager {
         isRecording = false
         val meetingId = currentMeetingId
         val durationSec = getRecordingDurationSeconds()
+
+        // Stop dedicated foreground recording service
+        MeetingRecordingService.stop(context.applicationContext)
 
         // 1. Stop Speech Recognizer
         mainHandler.post {

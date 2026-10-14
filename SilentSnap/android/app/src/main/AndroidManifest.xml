@@ -72,12 +72,14 @@
       <receiver
         android:name=".BootReceiver"
         android:enabled="true"
-        android:exported="true">
+        android:exported="true"
+        android:directBootAware="true">
         <intent-filter android:priority="999">
             <action android:name="android.intent.action.BOOT_COMPLETED" />
             <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            <action android:name="android.intent.action.REBOOT" />
             <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         </intent-filter>
       </receiver>
@@ -103,12 +105,19 @@
       <!-- Persistent background service with ongoing notification -->
       <service
           android:name=".BackgroundCaptureService"
-          android:foregroundServiceType="specialUse|microphone"
-          android:exported="false">
+          android:foregroundServiceType="specialUse"
+          android:exported="false"
+          android:directBootAware="true">
           <property
               android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-              android:value="Silent background screenshot and voice note service" />
+              android:value="Silent background screenshot service" />
       </service>
+
+      <!-- Dedicated service for meeting voice notes / call recording -->
+      <service
+          android:name=".MeetingRecordingService"
+          android:foregroundServiceType="microphone"
+          android:exported="false" />
 
       <!-- BroadcastReceiver for Notification "Snap Screen" action -->
       <receiver

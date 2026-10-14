@@ -7,9 +7,12 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 
 /**
  * Foreground service ensuring SilentSnap remains active in the background like a system app.
@@ -19,6 +22,7 @@ import androidx.core.app.NotificationCompat
 class BackgroundCaptureService : Service() {
 
     companion object {
+        private const val TAG = "BackgroundCaptureService"
         const val CHANNEL_ID = "silentsnap_foreground_channel"
         const val NOTIFICATION_ID = 1001
         var isRunning: Boolean = false
@@ -39,7 +43,7 @@ class BackgroundCaptureService : Service() {
             )
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(openPendingIntent)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -74,13 +78,45 @@ class BackgroundCaptureService : Service() {
         super.onCreate()
         isRunning = true
         createNotificationChannel()
-        val notification = buildForegroundNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        CloudSyncManager.start(this)
+        startForegroundSafely()
+        try {
+            CloudSyncManager.start(this)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start CloudSyncManager in onCreate", e)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundSafely()
+        try {
+            CloudSyncManager.start(this)
+        } catch (_: Exception) {}
         return START_STICKY
+    }
+
+    private fun startForegroundSafely() {
+        try {
+            val notification = buildForegroundNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            Log.i(TAG, "BackgroundCaptureService startForeground successfully initiated")
+        } catch (e: Exception) {
+            Log.e(TAG, "startForeground error", e)
+            try {
+                val notification = buildForegroundNotification()
+                startForeground(NOTIFICATION_ID, notification)
+            } catch (ex: Exception) {
+                Log.e(TAG, "Fatal fallback startForeground error", ex)
+            }
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -97,6 +133,7 @@ class BackgroundCaptureService : Service() {
             ).apply {
                 description = "Keeps SilentSnap running in the background for quick screenshots"
                 setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -127,7 +164,7 @@ class BackgroundCaptureService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("SilentSnap is Active")
             .setContentText("Tap 'Snap Screen' to capture screen silently from any app")
-            .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -141,7 +178,6 @@ class BackgroundCaptureService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        // Keep CloudSyncManager alive if enabled by user
         super.onDestroy()
     }
 }

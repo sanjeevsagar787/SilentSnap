@@ -29,6 +29,8 @@ import {
   Switch,
   ScrollView,
   TextInput,
+  Platform,
+  PermissionsAndroid,
 } from 'react-native';
 import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 
@@ -54,6 +56,9 @@ interface ISilentSnapModule {
   isBackgroundServiceRunning(): Promise<boolean>;
   isBatteryOptimizationIgnored(): Promise<boolean>;
   requestIgnoreBatteryOptimization(): Promise<boolean>;
+  areNotificationsEnabled(): Promise<boolean>;
+  openNotificationSettings(): Promise<boolean>;
+  openAutoStartSettings(): Promise<boolean>;
   isAppIconHidden(): Promise<boolean>;
   setAppIconHidden(hidden: boolean): Promise<boolean>;
   startRemoteServer(port: number): Promise<string>;
@@ -276,6 +281,33 @@ function App(): React.JSX.Element {
         setIsBackgroundActive(false);
         ToastAndroid.show('Background service stopped', ToastAndroid.SHORT);
       } else {
+        // Request POST_NOTIFICATIONS permission on Android 13+ (API 33+)
+        if (Platform.OS === 'android' && Platform.Version >= 33) {
+          try {
+            const hasNotif = await PermissionsAndroid.check(
+              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+            );
+            if (!hasNotif) {
+              const status = await PermissionsAndroid.request(
+                PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+                {
+                  title: 'Notification Permission Required',
+                  message:
+                    'SilentSnap needs notification permission to show the persistent "Snap Screen" action in your notification drawer.',
+                  buttonPositive: 'Allow',
+                  buttonNegative: 'Deny',
+                },
+              );
+              if (status !== PermissionsAndroid.RESULTS.GRANTED) {
+                ToastAndroid.show(
+                  'Note: Notifications are disabled in Settings. Service is active in background.',
+                  ToastAndroid.LONG,
+                );
+              }
+            }
+          } catch (_: any) {}
+        }
+
         await SilentSnapModule.startBackgroundService();
         setIsBackgroundActive(true);
         ToastAndroid.show(
@@ -287,6 +319,19 @@ function App(): React.JSX.Element {
       Alert.alert('Background Service Error', e?.message ?? 'Failed to toggle');
     }
   }, [isA11yEnabled, isBackgroundActive]);
+
+  // Open OEM Auto-Start Settings (Xiaomi, Samsung, Oppo, Vivo, OnePlus)
+  const handleAutoStartSettings = useCallback(async () => {
+    try {
+      await SilentSnapModule.openAutoStartSettings();
+      ToastAndroid.show(
+        'Enable "Auto-Start" / "Allow background activity" so SilentSnap starts on reboot',
+        ToastAndroid.LONG,
+      );
+    } catch (e: any) {
+      Alert.alert('Auto-Start Settings', e?.message ?? 'Failed to open settings');
+    }
+  }, []);
 
   // Request Battery Optimization Exemption
   const handleBatteryOptimization = useCallback(async () => {
@@ -648,6 +693,17 @@ function App(): React.JSX.Element {
                 {isBatteryIgnored
                   ? 'Battery: Unrestricted (Immune to Killing) ✅'
                   : 'Set Battery to "Unrestricted" (Never Sleep)'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Auto-Start on Reboot (OEM Whitelist) Button */}
+            <TouchableOpacity
+              style={styles.subActionButton}
+              activeOpacity={0.8}
+              onPress={handleAutoStartSettings}>
+              <Text style={styles.subActionIcon}>🚀</Text>
+              <Text style={styles.subActionText}>
+                Auto-Start on Reboot Settings (OEM Whitelist)
               </Text>
             </TouchableOpacity>
           </Animated.View>
