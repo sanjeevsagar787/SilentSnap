@@ -570,4 +570,40 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             promise.reject("LIVE_STOP_ERROR", e.message, e)
         }
     }
+
+    @ReactMethod
+    fun startLiveAudio(promise: Promise) {
+        try {
+            val serverUrl = CloudSyncManager.getServerUrl(reactApplicationContext)
+            if (serverUrl.isEmpty()) {
+                promise.reject("NO_SERVER_URL", "Server URL is not configured")
+                return
+            }
+
+            val started = LiveAudioManager.startLiveAudio(reactApplicationContext, serverUrl)
+            if (started) {
+                promise.resolve(true)
+            } else {
+                promise.reject("LIVE_AUDIO_START_FAIL", "Failed to start live audio. Check permissions or mic availability.")
+            }
+        } catch (e: Exception) {
+            promise.reject("LIVE_AUDIO_START_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun stopLiveAudio(promise: Promise) {
+        try {
+            LiveAudioManager.stopLiveAudio(reactApplicationContext)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("LIVE_AUDIO_STOP_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun isLiveAudioStreaming(promise: Promise) {
+        promise.resolve(LiveAudioManager.isStreaming)
+    }
 }
+

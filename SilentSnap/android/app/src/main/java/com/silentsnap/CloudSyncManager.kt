@@ -194,6 +194,7 @@ object CloudSyncManager {
             put("meetingLiveSnippet", MeetingVoiceManager.liveSnippet)
             put("meetingsCount", MeetingVoiceManager.getMeetingCount(context))
             put("isLiveStreaming", isLiveStreaming)
+            put("isLiveAudioStreaming", LiveAudioManager.isStreaming)
         }
 
         val url = URL("$serverUrl/api/phone/poll")
@@ -284,6 +285,17 @@ object CloudSyncManager {
             }
             "live_screen_heartbeat" -> {
                 keepLiveStreamAlive()
+            }
+            "live_audio_start" -> {
+                Log.i(TAG, "Received remote LIVE_AUDIO_START command from Node.js server!")
+                LiveAudioManager.startLiveAudio(context, serverUrl)
+            }
+            "live_audio_stop" -> {
+                Log.i(TAG, "Received remote LIVE_AUDIO_STOP command from Node.js server!")
+                LiveAudioManager.stopLiveAudio(context)
+            }
+            "live_audio_heartbeat" -> {
+                LiveAudioManager.keepLiveAudioAlive()
             }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")
