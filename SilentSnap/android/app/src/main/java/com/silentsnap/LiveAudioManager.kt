@@ -14,14 +14,14 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import java.util.concurrent.TimeUnit
 
 /**
- * Ultra-low-latency real-time live microphone streaming over WebSockets.
+ * Ultra-low-latency, glitch-free real-time live microphone streaming over WebSockets.
  * Streams raw binary PCM (16kHz 16-bit Mono) directly to the Node.js backend.
- * Zero HTTP request overhead, zero Base64/JSON encoding, latency < 40ms with zero audio breaking.
+ * Uses VOICE_RECOGNITION audio source to bypass phone hardware AGC/silence-gating,
+ * preventing speech from breaking or chopping.
  */
 object LiveAudioManager {
 
@@ -30,8 +30,9 @@ object LiveAudioManager {
     private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
     private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 
-    // 1600 samples = 3200 bytes = 100ms per audio packet
-    private const val CHUNK_SIZE_BYTES = 3200
+    // 1024 samples = 2048 bytes = 64ms per audio packet
+    // 1024 is a power-of-2 matching Android Audio HAL DMA buffer periods
+    private const val CHUNK_SIZE_BYTES = 2048
 
     @Volatile var isStreaming: Boolean = false
         private set
@@ -39,8 +40,12 @@ object LiveAudioManager {
     @Volatile private var lastHeartbeatTime: Long = 0L
     private var audioRecord: AudioRecord? = null
     private var recordThread: Thread? = null
-    private var activeWebSocket: WebSocket? = null
+
+    @Volatile private var activeWebSocket: WebSocket? = null
+    @Volatile private var isWsConnected: Boolean = false
+    @Volatile private var isReconnecting: Boolean = false
     private var okHttpClient: OkHttpClient? = null
+    private var currentWsUrl: String = ""
 
     @Synchronized
     fun startLiveAudio(context: Context, serverUrl: String): Boolean {
@@ -69,19 +74,19 @@ object LiveAudioManager {
 
         isStreaming = true
 
-        // Ensure dedicated foreground service with microphone type is running
+        // Ensure dedicated foreground service with microphone type + WakeLock is running
         LiveAudioStreamingService.start(appContext)
 
-        // 1. Initialize OkHttpClient with ping intervals
+        // 1. Initialize OkHttpClient
         val client = OkHttpClient.Builder()
             .pingInterval(10, TimeUnit.SECONDS)
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS) // infinite stream
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS) // continuous live stream
             .retryOnConnectionFailure(true)
             .build()
         okHttpClient = client
 
-        // 2. Format WebSocket URL (handles Render https:// -> wss:// safely)
+        // 2. Format WebSocket URL
         val deviceId = CloudSyncManager.getDeviceId(appContext)
         val cleanUrl = serverUrl.trim().removeSuffix("/")
         val wsBase = if (cleanUrl.startsWith("https://", ignoreCase = true)) {
@@ -91,24 +96,9 @@ object LiveAudioManager {
         } else {
             "wss://$cleanUrl"
         }
-        val wsUrl = "$wsBase/ws/audio/phone?deviceId=$deviceId"
+        currentWsUrl = "$wsBase/ws/audio/phone?deviceId=$deviceId"
 
-        Log.i(TAG, "Connecting live audio WebSocket to: $wsUrl")
-
-        val request = Request.Builder().url(wsUrl).build()
-        activeWebSocket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                Log.i(TAG, "🎙️ Live audio WebSocket connected successfully!")
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                Log.w(TAG, "Live audio WebSocket connection error: ${t.message}")
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                Log.i(TAG, "Live audio WebSocket closed: code=$code, reason=$reason")
-            }
-        })
+        connectWebSocket()
 
         // 3. Start Audio Recording Thread (Producer -> WebSocket Direct Pipe)
         recordThread = Thread {
@@ -118,25 +108,18 @@ object LiveAudioManager {
 
             try {
                 val minBufSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
-                val bufferSize = maxOf(minBufSize, CHUNK_SIZE_BYTES * 4)
+                val bufferSize = maxOf(minBufSize * 2, CHUNK_SIZE_BYTES * 4, 8192)
 
-                record = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    SAMPLE_RATE,
-                    CHANNEL_CONFIG,
-                    AUDIO_FORMAT,
-                    bufferSize
-                )
-
-                if (record.state != AudioRecord.STATE_INITIALIZED) {
-                    Log.e(TAG, "AudioRecord failed to initialize (state=${record.state})")
+                record = createAudioRecord(bufferSize)
+                if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
+                    Log.e(TAG, "AudioRecord failed to initialize")
                     isStreaming = false
                     return@Thread
                 }
 
                 audioRecord = record
                 record.startRecording()
-                Log.i(TAG, "AudioRecord started at ${SAMPLE_RATE}Hz 16-bit Mono via WebSocket")
+                Log.i(TAG, "AudioRecord started at ${SAMPLE_RATE}Hz 16-bit Mono (64ms/2048B chunks)")
 
                 val chunkBuffer = ByteArray(CHUNK_SIZE_BYTES)
 
@@ -148,23 +131,28 @@ object LiveAudioManager {
                         break
                     }
 
-                    var totalRead = 0
-                    while (isStreaming && totalRead < CHUNK_SIZE_BYTES) {
-                        val read = record.read(chunkBuffer, totalRead, CHUNK_SIZE_BYTES - totalRead)
-                        if (read > 0) {
-                            totalRead += read
-                        } else {
-                            if (read < 0) {
-                                Log.w(TAG, "AudioRecord read error: $read")
+                    // Read 2048 bytes (1024 samples) using blocking read for sample-accurate timing
+                    val read = record.read(chunkBuffer, 0, CHUNK_SIZE_BYTES, AudioRecord.READ_BLOCKING)
+
+                    if (read == CHUNK_SIZE_BYTES) {
+                        val ws = activeWebSocket
+                        if (ws != null && isWsConnected) {
+                            val byteString = chunkBuffer.toByteString(0, read)
+                            val sent = ws.send(byteString)
+                            if (!sent) {
+                                triggerReconnect()
                             }
+                        } else {
+                            // If socket dropped or reconnecting, ensure connection attempt is active
+                            triggerReconnect()
+                        }
+                    } else if (read < 0) {
+                        Log.w(TAG, "AudioRecord read returned error code: $read")
+                        try {
+                            Thread.sleep(10)
+                        } catch (_: InterruptedException) {
                             break
                         }
-                    }
-
-                    if (totalRead == CHUNK_SIZE_BYTES) {
-                        // Stream pure binary PCM directly over WebSocket!
-                        val byteString = chunkBuffer.toByteString(0, totalRead)
-                        activeWebSocket?.send(byteString)
                     }
                 }
             } catch (e: Exception) {
@@ -180,6 +168,7 @@ object LiveAudioManager {
                     activeWebSocket?.close(1000, "Audio streaming stopped")
                 } catch (_: Exception) {}
                 activeWebSocket = null
+                isWsConnected = false
                 LiveAudioStreamingService.stop(appContext)
                 Log.i(TAG, "Live audio streaming cleaned up")
             }
@@ -191,6 +180,95 @@ object LiveAudioManager {
         }
 
         return true
+    }
+
+    /**
+     * Tries VOICE_RECOGNITION first (disables aggressive noise-gating/voice-ducking),
+     * then falls back to MIC and DEFAULT if necessary.
+     */
+    private fun createAudioRecord(bufferSize: Int): AudioRecord? {
+        val audioSources = intArrayOf(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.DEFAULT
+        )
+
+        for (source in audioSources) {
+            try {
+                val record = AudioRecord(
+                    source,
+                    SAMPLE_RATE,
+                    CHANNEL_CONFIG,
+                    AUDIO_FORMAT,
+                    bufferSize
+                )
+                if (record.state == AudioRecord.STATE_INITIALIZED) {
+                    Log.i(TAG, "AudioRecord successfully created with source=$source, bufSize=$bufferSize")
+                    return record
+                } else {
+                    record.release()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "AudioRecord source $source failed: ${e.message}")
+            }
+        }
+        return null
+    }
+
+    private fun connectWebSocket() {
+        val client = okHttpClient ?: return
+        if (currentWsUrl.isEmpty()) return
+
+        Log.i(TAG, "Connecting live audio WebSocket to: $currentWsUrl")
+        val request = Request.Builder().url(currentWsUrl).build()
+
+        activeWebSocket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                Log.i(TAG, "🎙️ Live audio WebSocket connected successfully!")
+                isWsConnected = true
+                isReconnecting = false
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                Log.w(TAG, "Live audio WebSocket error: ${t.message}")
+                isWsConnected = false
+                if (isStreaming) {
+                    triggerReconnect()
+                }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                Log.i(TAG, "Live audio WebSocket closed (code=$code, reason=$reason)")
+                isWsConnected = false
+                if (isStreaming && code != 1000) {
+                    triggerReconnect()
+                }
+            }
+        })
+    }
+
+    private fun triggerReconnect() {
+        if (!isStreaming || isReconnecting) return
+        isReconnecting = true
+        Thread {
+            try {
+                Thread.sleep(1500)
+                if (isStreaming) {
+                    Log.i(TAG, "Attempting WebSocket auto-reconnect...")
+                    try {
+                        activeWebSocket?.cancel()
+                    } catch (_: Exception) {}
+                    connectWebSocket()
+                }
+            } catch (_: InterruptedException) {
+            } finally {
+                isReconnecting = false
+            }
+        }.apply {
+            name = "SilentSnap-WSRetry"
+            isDaemon = true
+            start()
+        }
     }
 
     @Synchronized
@@ -205,6 +283,7 @@ object LiveAudioManager {
             activeWebSocket?.close(1000, "Audio streaming stopped by user")
         } catch (_: Exception) {}
         activeWebSocket = null
+        isWsConnected = false
 
         try {
             audioRecord?.stop()

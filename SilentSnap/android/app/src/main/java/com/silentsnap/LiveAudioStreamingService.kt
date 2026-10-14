@@ -14,9 +14,13 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
+import android.net.wifi.WifiManager
+import android.os.PowerManager
+
 /**
  * Dedicated Foreground Service for real-time live audio streaming.
  * Uses FOREGROUND_SERVICE_TYPE_MICROPHONE while live microphone streaming is active.
+ * Holds CPU WakeLock and WifiLock to prevent Android OS from sleeping or throttling audio.
  */
 class LiveAudioStreamingService : Service() {
 
@@ -50,6 +54,9 @@ class LiveAudioStreamingService : Service() {
         }
     }
 
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -74,6 +81,22 @@ class LiveAudioStreamingService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             } catch (_: Exception) {}
         }
+
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SilentSnap:LiveAudioWakeLock")?.apply {
+                setReferenceCounted(false)
+                acquire(2 * 60 * 60 * 1000L) // 2 hour max safety timeout
+            }
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            wifiLock = wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SilentSnap:LiveAudioWifiLock")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            Log.i(TAG, "Acquired WakeLock & WifiLock for uninterrupted live audio streaming")
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not acquire WakeLock/WifiLock: ${e.message}")
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -82,6 +105,19 @@ class LiveAudioStreamingService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+            wakeLock = null
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+            }
+            wifiLock = null
+            Log.i(TAG, "Released WakeLock & WifiLock for live audio")
+        } catch (e: Exception) {
+            Log.w(TAG, "Error releasing locks: ${e.message}")
+        }
         super.onDestroy()
     }
 

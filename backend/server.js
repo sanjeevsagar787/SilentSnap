@@ -901,11 +901,11 @@ wss.on('connection', (ws, req) => {
           }
           globalLatestLiveAudioTime = now;
 
-          // Relay binary PCM to targeted web clients
+          // Relay binary PCM to targeted web clients (drop if client has huge backpressure)
           const devClients = clientAudioSockets[devId];
           if (devClients && devClients.size > 0) {
             devClients.forEach(client => {
-              if (client.readyState === WebSocket.OPEN) {
+              if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
                 client.send(data, { binary: true });
               }
             });
@@ -915,12 +915,16 @@ wss.on('connection', (ws, req) => {
           const allClients = clientAudioSockets['__global__'];
           if (allClients && allClients.size > 0) {
             allClients.forEach(client => {
-              if (client.readyState === WebSocket.OPEN) {
+              if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
                 client.send(data, { binary: true });
               }
             });
           }
         }
+      });
+
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 📱 Phone socket error (${devId}):`, err.message);
       });
 
       ws.on('close', () => {
@@ -954,6 +958,10 @@ wss.on('connection', (ws, req) => {
         devices[deviceId].commandQueue.push('live_audio_start');
       }
 
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 🌐 Browser client socket error (${deviceId}):`, err.message);
+      });
+
       ws.on('close', () => {
         if (clientAudioSockets[listenerKey]) {
           clientAudioSockets[listenerKey].delete(ws);
@@ -976,8 +984,21 @@ wss.on('connection', (ws, req) => {
     ws.close(1002, 'Unknown endpoint');
   } catch (e) {
     console.error('[SilentSnap WS] Connection error:', e);
-    ws.close(1011, 'Internal error');
+    try { ws.close(1011, 'Internal error'); } catch (_) {}
   }
+});
+
+wss.on('error', (err) => {
+  console.warn('[SilentSnap WSS] WebSocketServer error:', err.message);
+});
+
+// Guard against any unhandled rejections or crashes
+process.on('uncaughtException', (err) => {
+  console.error('[SilentSnap Safe Guard] Uncaught Exception:', err.message);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.warn('[SilentSnap Safe Guard] Unhandled Rejection:', reason);
 });
 
 server.listen(PORT, () => {

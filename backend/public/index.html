@@ -999,7 +999,8 @@
     function initAudioContext() {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContextClass({ sampleRate: 16000 });
+        // Run AudioContext at native hardware sample rate (44.1k/48k) for glitch-free soundcard playback
+        audioCtx = new AudioContextClass();
         gainNode = audioCtx.createGain();
         gainNode.gain.value = 1.0;
         analyserNode = audioCtx.createAnalyser();
@@ -1059,7 +1060,7 @@
 
         audioWebSocket.onopen = function() {
           console.log('[LiveAudio WS] ⚡ Connected to real-time audio WebSocket!');
-          showToast('⚡ WebSocket Audio Connected! Ultra-low latency active.', false);
+          showToast('⚡ WebSocket Audio Connected! Smooth real-time stream active.', false);
         };
 
         audioWebSocket.onmessage = function(e) {
@@ -1102,6 +1103,7 @@
 
     async function stopLiveAudio() {
       isLiveAudioActive = false;
+      nextAudioPlayTime = 0;
       if (audioHeartbeatTimer) {
         clearInterval(audioHeartbeatTimer);
         audioHeartbeatTimer = null;
@@ -1142,6 +1144,8 @@
       recordedPCMChunks.push(bytes);
 
       const numSamples = Math.floor(arrayBuffer.byteLength / 2);
+      if (numSamples <= 0) return;
+
       const int16 = new Int16Array(arrayBuffer);
       const float32 = new Float32Array(numSamples);
 
@@ -1149,14 +1153,7 @@
         float32[i] = int16[i] / 32768.0;
       }
 
-      // Micro-smoothing at boundary (12 samples ~0.75ms soft window) to eliminate digital audio crackle
-      const fadeLen = Math.min(12, Math.floor(numSamples / 4));
-      for (let i = 0; i < fadeLen; i++) {
-        const factor = i / fadeLen;
-        float32[i] *= factor;
-        float32[numSamples - 1 - i] *= factor;
-      }
-
+      // Continuous PCM streams must NOT fade boundary to zero to avoid amplitude flutter
       const buffer = audioCtx.createBuffer(1, numSamples, sampleRate || 16000);
       buffer.getChannelData(0).set(float32);
 
@@ -1165,18 +1162,19 @@
       source.connect(gainNode);
 
       const now = audioCtx.currentTime;
-      const targetJitterBuffer = 0.045; // Ultra-low 45ms jitter buffer for instant real-time audio!
+      const JITTER_BUFFER_SEC = 0.12; // 120ms jitter cushion: perfectly smooth over WAN/Cloudflare/Render
+      const MAX_LATENCY_TOLERANCE = 0.40; // 400ms max threshold before gently resyncing
 
-      // If buffer ran dry (gap occurred), restart with target buffer
+      // If buffer ran dry (gap/underrun), restart with smooth jitter cushion
       if (nextAudioPlayTime < now) {
-        nextAudioPlayTime = now + targetJitterBuffer;
+        nextAudioPlayTime = now + JITTER_BUFFER_SEC;
       }
-      // If latency drifted (> 150ms), immediately catch up!
-      else if (nextAudioPlayTime - now > 0.15) {
-        nextAudioPlayTime = now + targetJitterBuffer;
+      // If latency drifted (>400ms), gently sync back
+      else if (nextAudioPlayTime - now > MAX_LATENCY_TOLERANCE) {
+        nextAudioPlayTime = now + JITTER_BUFFER_SEC;
       }
 
-      const currentLatencyMs = Math.round((nextAudioPlayTime - now) * 1000);
+      const currentLatencyMs = Math.max(0, Math.round((nextAudioPlayTime - now) * 1000));
       const latencyPill = document.getElementById('audioLatencyPill');
       if (latencyPill) {
         latencyPill.innerText = '⚡ WS Latency: ' + currentLatencyMs + 'ms';
