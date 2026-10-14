@@ -2,8 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
+const http = require('http');
+const { WebSocketServer, WebSocket } = require('ws');
 
 const app = express();
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server });
 const PORT = process.env.PORT || 3000;
 
 // Dedicated private storage directory on server
@@ -34,6 +38,7 @@ function saveImagesMeta(data) {
   } catch (_) {}
 }
 
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -59,6 +64,9 @@ const liveStreamListeners = {}; // deviceId -> [sendFrameFn]
 let globalLatestLiveAudioTime = null;
 let globalLatestLiveAudioDeviceId = null;
 const liveAudioListeners = {}; // deviceId -> [sendAudioChunkFn]
+const phoneAudioSockets = {}; // deviceId -> ws
+const clientAudioSockets = {}; // deviceId -> Set<ws>
+
 
 // ==========================================
 // Phone Endpoints (Called by Android devices)
@@ -867,12 +875,118 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, () => {
+// ==========================================
+// WebSocket Real-Time Binary Audio Relay
+// ==========================================
+wss.on('connection', (ws, req) => {
+  try {
+    const parsedUrl = new URL(req.url, 'http://localhost');
+    const pathname = parsedUrl.pathname;
+    const deviceId = parsedUrl.searchParams.get('deviceId') || 'all';
+
+    // 1. Phone Audio Source (Streams raw binary PCM)
+    if (pathname === '/ws/audio/phone') {
+      const devId = (deviceId === 'all') ? 'default_device' : deviceId;
+      ws.isPhone = true;
+      ws.deviceId = devId;
+      phoneAudioSockets[devId] = ws;
+      console.log(`[SilentSnap WS] 📱 Phone audio stream connected: ${devId}`);
+
+      ws.on('message', (data, isBinary) => {
+        if (isBinary) {
+          const now = Date.now();
+          if (devices[devId]) {
+            devices[devId].lastSeen = now;
+            devices[devId].lastLiveAudioTime = now;
+          }
+          globalLatestLiveAudioTime = now;
+
+          // Relay binary PCM to targeted web clients
+          const devClients = clientAudioSockets[devId];
+          if (devClients && devClients.size > 0) {
+            devClients.forEach(client => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(data, { binary: true });
+              }
+            });
+          }
+
+          // Relay binary PCM to global ('all') web clients
+          const allClients = clientAudioSockets['__global__'];
+          if (allClients && allClients.size > 0) {
+            allClients.forEach(client => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(data, { binary: true });
+              }
+            });
+          }
+        }
+      });
+
+      ws.on('close', () => {
+        if (phoneAudioSockets[devId] === ws) {
+          delete phoneAudioSockets[devId];
+          console.log(`[SilentSnap WS] 📱 Phone audio stream disconnected: ${devId}`);
+        }
+      });
+
+      return;
+    }
+
+    // 2. Browser Client Listener (Receives raw binary PCM)
+    if (pathname === '/ws/audio/client') {
+      ws.isClient = true;
+      ws.targetDevice = deviceId;
+      const listenerKey = (deviceId === 'all') ? '__global__' : deviceId;
+      if (!clientAudioSockets[listenerKey]) {
+        clientAudioSockets[listenerKey] = new Set();
+      }
+      clientAudioSockets[listenerKey].add(ws);
+      console.log(`[SilentSnap WS] 🌐 Browser audio listener connected: target=${deviceId}`);
+
+      // Send initial connection confirmation
+      ws.send(JSON.stringify({ type: 'ready', target: deviceId, sampleRate: 16000 }));
+
+      // Automatically tell phone to start streaming audio
+      if (deviceId === 'all') {
+        Object.values(devices).forEach(d => d.commandQueue.push('live_audio_start'));
+      } else if (devices[deviceId]) {
+        devices[deviceId].commandQueue.push('live_audio_start');
+      }
+
+      ws.on('close', () => {
+        if (clientAudioSockets[listenerKey]) {
+          clientAudioSockets[listenerKey].delete(ws);
+          if (clientAudioSockets[listenerKey].size === 0) {
+            // No active listeners left, stop audio streaming on device
+            if (deviceId === 'all') {
+              Object.values(devices).forEach(d => d.commandQueue.push('live_audio_stop'));
+            } else if (devices[deviceId]) {
+              devices[deviceId].commandQueue.push('live_audio_stop');
+            }
+          }
+        }
+        console.log(`[SilentSnap WS] 🌐 Browser audio listener disconnected: target=${deviceId}`);
+      });
+
+      return;
+    }
+
+    // Unknown endpoint
+    ws.close(1002, 'Unknown endpoint');
+  } catch (e) {
+    console.error('[SilentSnap WS] Connection error:', e);
+    ws.close(1011, 'Internal error');
+  }
+});
+
+server.listen(PORT, () => {
   console.log(`================================================`);
-  console.log(`🚀 SilentSnap Multi-Device Backend is running!`);
+  console.log(`🚀 SilentSnap Multi-Device Backend (HTTP & WS) is running!`);
   console.log(`🌐 Web Dashboard: http://localhost:${PORT}`);
   console.log(`📁 Private Storage: ${STORAGE_DIR}`);
   console.log(`📁 Meetings Vault:  ${MEETINGS_DIR}`);
   console.log(`📱 Phone Poll Endpoint: http://localhost:${PORT}/api/phone/poll`);
+  console.log(`🎙️ WebSocket Audio URL: ws://localhost:${PORT}/ws/audio`);
   console.log(`================================================`);
 });

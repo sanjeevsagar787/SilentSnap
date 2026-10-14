@@ -985,11 +985,11 @@
       } catch (_) {}
     }
 
-    // 🎙️ Real-Time Live Audio Streaming & Playback Engine (Web Audio API)
+    // 🎙️ Real-Time Live Audio Streaming & Playback Engine (Pure Binary WebSocket)
     let audioCtx = null;
     let gainNode = null;
     let analyserNode = null;
-    let audioEventSource = null;
+    let audioWebSocket = null;
     let isLiveAudioActive = false;
     let nextAudioPlayTime = 0;
     let audioHeartbeatTimer = null;
@@ -1042,26 +1042,44 @@
           toggleBtn.style.background = 'linear-gradient(135deg, #EF4444, #B91C1C)';
         }
 
-        // Connect SSE audio stream
-        let streamUrl = '/api/live/audio_stream';
+        // Connect Real-Time Binary WebSocket
+        const wsProto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+        let wsUrl = wsProto + '//' + window.location.host + '/ws/audio/client';
         if (selectedDeviceId !== 'all') {
-          streamUrl += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+          wsUrl += '?deviceId=' + encodeURIComponent(selectedDeviceId);
         }
 
-        if (audioEventSource) audioEventSource.close();
-        audioEventSource = new EventSource(streamUrl);
+        if (audioWebSocket) {
+          try { audioWebSocket.close(); } catch (_) {}
+          audioWebSocket = null;
+        }
 
-        audioEventSource.onmessage = function(e) {
-          try {
-            const data = JSON.parse(e.data);
-            if (data.audio) {
-              playPCM16Base64(data.audio, data.sampleRate || 16000);
-            }
-          } catch (_) {}
+        audioWebSocket = new WebSocket(wsUrl);
+        audioWebSocket.binaryType = 'arraybuffer';
+
+        audioWebSocket.onopen = function() {
+          console.log('[LiveAudio WS] ⚡ Connected to real-time audio WebSocket!');
+          showToast('⚡ WebSocket Audio Connected! Ultra-low latency active.', false);
         };
 
-        audioEventSource.onerror = function() {
-          console.warn('[LiveAudio] SSE connection error, reconnecting automatically…');
+        audioWebSocket.onmessage = function(e) {
+          // Pure Binary Raw PCM ArrayBuffer!
+          if (e.data instanceof ArrayBuffer) {
+            playRawPCM16Buffer(e.data, 16000);
+          } else if (typeof e.data === 'string') {
+            try {
+              const msg = JSON.parse(e.data);
+              console.log('[LiveAudio WS] Status message:', msg);
+            } catch (_) {}
+          }
+        };
+
+        audioWebSocket.onerror = function(err) {
+          console.warn('[LiveAudio WS] WebSocket connection error:', err);
+        };
+
+        audioWebSocket.onclose = function(e) {
+          console.log('[LiveAudio WS] WebSocket closed code=' + e.code);
         };
 
         // Start waveform visualizer animation
@@ -1088,9 +1106,9 @@
         clearInterval(audioHeartbeatTimer);
         audioHeartbeatTimer = null;
       }
-      if (audioEventSource) {
-        audioEventSource.close();
-        audioEventSource = null;
+      if (audioWebSocket) {
+        try { audioWebSocket.close(); } catch (_) {}
+        audioWebSocket = null;
       }
 
       const widget = document.getElementById('liveAudioWidget');
@@ -1117,36 +1135,29 @@
       }
     }
 
-    function playPCM16Base64(base64Str, sampleRate) {
+    function playRawPCM16Buffer(arrayBuffer, sampleRate) {
       if (!audioCtx || !isLiveAudioActive) return;
 
-      const binaryStr = atob(base64Str);
-      const len = binaryStr.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryStr.charCodeAt(i);
-      }
-
-      // Store chunk for WAV export
+      const bytes = new Uint8Array(arrayBuffer);
       recordedPCMChunks.push(bytes);
 
-      const numSamples = Math.floor(len / 2);
-      const int16 = new Int16Array(bytes.buffer, bytes.byteOffset, numSamples);
+      const numSamples = Math.floor(arrayBuffer.byteLength / 2);
+      const int16 = new Int16Array(arrayBuffer);
       const float32 = new Float32Array(numSamples);
 
       for (let i = 0; i < numSamples; i++) {
         float32[i] = int16[i] / 32768.0;
       }
 
-      // Micro-fade boundaries (16 samples = 1ms) to eliminate digital audio clicks and crackling
-      const fadeLen = Math.min(16, Math.floor(numSamples / 4));
+      // Micro-smoothing at boundary (12 samples ~0.75ms soft window) to eliminate digital audio crackle
+      const fadeLen = Math.min(12, Math.floor(numSamples / 4));
       for (let i = 0; i < fadeLen; i++) {
         const factor = i / fadeLen;
         float32[i] *= factor;
         float32[numSamples - 1 - i] *= factor;
       }
 
-      const buffer = audioCtx.createBuffer(1, numSamples, sampleRate);
+      const buffer = audioCtx.createBuffer(1, numSamples, sampleRate || 16000);
       buffer.getChannelData(0).set(float32);
 
       const source = audioCtx.createBufferSource();
@@ -1154,22 +1165,21 @@
       source.connect(gainNode);
 
       const now = audioCtx.currentTime;
-      const targetJitterBuffer = 0.075; // 75ms jitter buffer for smooth playback without lag
+      const targetJitterBuffer = 0.045; // Ultra-low 45ms jitter buffer for instant real-time audio!
 
-      // Jitter & Latency Controller:
-      // 1. If buffer ran dry (gap occurred), reset playhead with target buffer
+      // If buffer ran dry (gap occurred), restart with target buffer
       if (nextAudioPlayTime < now) {
         nextAudioPlayTime = now + targetJitterBuffer;
       }
-      // 2. If latency drifted too far ahead (> 220ms), catch up immediately to stay real-time!
-      else if (nextAudioPlayTime - now > 0.22) {
+      // If latency drifted (> 150ms), immediately catch up!
+      else if (nextAudioPlayTime - now > 0.15) {
         nextAudioPlayTime = now + targetJitterBuffer;
       }
 
       const currentLatencyMs = Math.round((nextAudioPlayTime - now) * 1000);
       const latencyPill = document.getElementById('audioLatencyPill');
       if (latencyPill) {
-        latencyPill.innerText = '📶 Latency: ' + currentLatencyMs + 'ms';
+        latencyPill.innerText = '⚡ WS Latency: ' + currentLatencyMs + 'ms';
       }
 
       source.start(nextAudioPlayTime);
