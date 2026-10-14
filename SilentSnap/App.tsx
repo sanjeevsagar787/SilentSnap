@@ -59,6 +59,9 @@ interface ISilentSnapModule {
   areNotificationsEnabled(): Promise<boolean>;
   openNotificationSettings(): Promise<boolean>;
   openAutoStartSettings(): Promise<boolean>;
+  isLiveStreaming(): Promise<boolean>;
+  startLiveStream(): Promise<boolean>;
+  stopLiveStream(): Promise<boolean>;
   isAppIconHidden(): Promise<boolean>;
   setAppIconHidden(hidden: boolean): Promise<boolean>;
   startRemoteServer(port: number): Promise<string>;

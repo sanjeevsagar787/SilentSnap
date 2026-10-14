@@ -517,4 +517,57 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             promise.reject("AUTOSTART_ERROR", e.message, e)
         }
     }
+
+    @ReactMethod
+    fun isLiveStreaming(promise: Promise) {
+        promise.resolve(CloudSyncManager.isLiveStreaming)
+    }
+
+    @ReactMethod
+    fun startLiveStream(promise: Promise) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                promise.reject("UNSUPPORTED_VERSION", "Live screen streaming requires Android 11+ (API 30+)")
+                return
+            }
+
+            if (!SilentSnapAccessibilityService.isServiceRunning) {
+                promise.reject("A11Y_NOT_ACTIVE", "Accessibility Service must be enabled to stream the screen")
+                return
+            }
+
+            val serverUrl = CloudSyncManager.getServerUrl(reactApplicationContext)
+            if (serverUrl.isEmpty()) {
+                promise.reject("NO_SERVER_URL", "Server URL is not configured")
+                return
+            }
+
+            // Ensure background service is running to prevent OS sleep / process termination
+            if (!BackgroundCaptureService.isRunning) {
+                try {
+                    val intent = Intent(reactApplicationContext, BackgroundCaptureService::class.java)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        reactApplicationContext.startForegroundService(intent)
+                    } else {
+                        reactApplicationContext.startService(intent)
+                    }
+                } catch (_: Exception) {}
+            }
+
+            CloudSyncManager.startLiveStreaming(reactApplicationContext, serverUrl)
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("LIVE_START_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun stopLiveStream(promise: Promise) {
+        try {
+            CloudSyncManager.stopLiveStreaming()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("LIVE_STOP_ERROR", e.message, e)
+        }
+    }
 }

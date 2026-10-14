@@ -352,6 +352,172 @@
       50% { opacity: 0.35; }
       100% { opacity: 1; }
     }
+
+    /* 🔴 Real-Time Live Screen Monitor (Screen Seen) Styles */
+    .live-monitor-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #080C16;
+      border: 1px solid #1E293B;
+      border-radius: 16px;
+      padding: 20px;
+      margin-top: 16px;
+    }
+    .live-header-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #1E293B;
+    }
+    .live-stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #111827;
+      border: 1px solid #374151;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: #9CA3AF;
+      font-weight: 600;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid #EF4444;
+      color: #F87171;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .live-radar-dot {
+      width: 8px;
+      height: 8px;
+      background: #EF4444;
+      border-radius: 50%;
+      animation: pulse 1s infinite alternate;
+    }
+    .phone-mockup-frame {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 9 / 19.5;
+      background: #000;
+      border: 10px solid #1E293B;
+      border-radius: 40px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(37, 99, 235, 0.2);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.3s ease;
+    }
+    .phone-mockup-frame.live-active {
+      border-color: #2563EB;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 35px rgba(239, 68, 68, 0.35);
+    }
+    .phone-camera-hole {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 12px;
+      height: 12px;
+      background: #090D16;
+      border: 2px solid #1E293B;
+      border-radius: 50%;
+      z-index: 25;
+    }
+    .phone-status-bar {
+      height: 26px;
+      background: rgba(10, 15, 29, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94A3B8;
+      z-index: 20;
+    }
+    .phone-screen-body {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #050811;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .phone-screen-body img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      user-select: none;
+    }
+    .live-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+      width: 100%;
+    }
+    .btn-live-start {
+      padding: 10px 22px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFF;
+      background: linear-gradient(135deg, #10B981, #059669);
+      border: 1px solid #34D399;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-live-start:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45); }
+    .btn-live-stop {
+      padding: 10px 22px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFF;
+      background: linear-gradient(135deg, #EF4444, #B91C1C);
+      border: 1px solid #F87171;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-live-stop:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45); }
+    .mode-tab-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1E293B;
+      color: #94A3B8;
+      border: 1px solid #334155;
+      transition: all 0.2s;
+    }
+    .mode-tab-btn.active {
+      background: #2563EB;
+      color: #FFF;
+      border-color: #3B82F6;
+    }
   </style>
 </head>
 <body>
@@ -419,6 +585,7 @@
         <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
       </div>
       <div class="button-group">
+        <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
         <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
         <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
@@ -467,23 +634,63 @@
       </div>
     </div>
 
-    <!-- Latest Screen Capture Live View -->
+    <!-- Real-Time Live Screen Monitor & Latest Capture -->
     <div class="vault-section" id="liveSection">
       <div class="panel-title">
-        <span>📸 Latest Screen Capture (Live View)</span>
-        <div style="display:flex; gap:8px;">
-          <a id="liveDownloadBtn" href="/api/screenshot/latest" download="latest_screenshot.png" style="text-decoration:none;">
-            <button style="padding:6px 14px; font-size:12px; background:#2563EB;">⬇️ Download Original</button>
-          </a>
-          <button style="padding:6px 14px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">⚡ Snap Again</button>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span>📱 Real-Time Live Screen Monitor (Screen Seen)</span>
+          <span class="live-badge" id="liveBadge" style="display:none;">
+            <span class="live-radar-dot"></span>
+            <span>LIVE STREAMING</span>
+          </span>
+          <span class="live-stat-pill" id="liveFpsBadge" style="display:none;">⚡ <span id="liveFpsVal">0.0</span> FPS</span>
+          <span class="live-stat-pill" id="liveLatencyBadge" style="display:none;">📶 <span id="liveLatencyVal">--</span> ms</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
+            <button class="mode-tab-btn active" id="tabModeLive" onclick="switchLiveMode('live')">🔴 Live Stream</button>
+            <button class="mode-tab-btn" id="tabModeSnap" onclick="switchLiveMode('snap')">📸 Latest Snap</button>
+          </div>
+          <button class="btn-live-start" id="btnLiveStart" onclick="startLiveStream()">▶️ Start Live</button>
+          <button class="btn-live-stop" id="btnLiveStop" style="display:none;" onclick="stopLiveStream()">⏹️ Stop Stream</button>
+          <button style="padding:6px 12px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">📸 Snap Now</button>
+          <button style="padding:6px 12px; font-size:12px; background:#1F2937;" onclick="toggleLiveFullscreen()">⛶ Fullscreen</button>
         </div>
       </div>
-      <div style="text-align:center; padding:16px; background:#070A12; border-radius:12px; border:1px solid #1E2640;">
-        <img id="liveImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="max-height:460px; max-width:100%; border-radius:8px; cursor:pointer; box-shadow:0 8px 30px rgba(0,0,0,0.6);" onclick="openModal(this.src)" onerror="this.style.display='none'; document.getElementById('noLiveMsg').style.display='block';" onload="this.style.display='inline-block'; document.getElementById('noLiveMsg').style.display='none';" />
-        <div id="noLiveMsg" style="display:none; padding:40px 20px; color:#90A4AE; font-size:14px;">
-          No screenshot taken yet. Tap <b>"📸 Take Remote Screenshot"</b> above to capture your phone's screen instantly!
+
+      <div class="live-monitor-container" id="liveMonitorWrap">
+        <!-- Live Stream Phone Mockup Frame -->
+        <div class="phone-mockup-frame" id="phoneMockup">
+          <div class="phone-camera-hole"></div>
+          <div class="phone-status-bar">
+            <span id="phoneClock">12:00</span>
+            <span id="phoneCarrier" style="letter-spacing:0.5px;">SilentSnap 5G 📶</span>
+            <span>🔋 100%</span>
+          </div>
+          <div class="phone-screen-body" id="phoneScreenBody">
+            <!-- Mode 1: Live Stream Frame -->
+            <img id="liveStreamImg" src="" alt="Live Phone Screen" style="display:none;" onerror="handleLiveStreamError()" onload="handleLiveStreamLoad()" />
+
+            <!-- Mode 2: Static Latest Screenshot -->
+            <img id="liveSnapImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="display:none;" onclick="openModal(this.src)" />
+
+            <!-- Offline / Idle Placeholder -->
+            <div id="liveIdlePlaceholder" style="padding:30px 20px; text-align:center; color:#94A3B8;">
+              <div style="font-size:48px; margin-bottom:12px; filter:drop-shadow(0 0 16px rgba(59,130,246,0.3));">📱</div>
+              <div style="font-weight:700; color:#F1F5F9; font-size:15px; margin-bottom:6px;">Live Screen Monitor is Idle</div>
+              <div style="font-size:12px; color:#64748B; line-height:1.4; margin-bottom:16px;">
+                Tap <b>"▶️ Start Live"</b> above to watch the phone screen in real time with 0 popups or sound!
+              </div>
+              <button class="btn-live-start" style="padding:8px 16px; font-size:12px;" onclick="startLiveStream()">▶️ Start Live Screen</button>
+            </div>
+          </div>
         </div>
-        <div id="liveMeta" style="font-size:12px; color:#78909C; margin-top:10px;">🔍 Click image above to view full-screen lightbox</div>
+
+        <div class="live-controls-bar">
+          <span style="font-size:12px; color:#64748B;" id="liveInfoText">
+            💡 100% Invisible Stealth Stream: Captures in-memory frames silently without Android warning popups.
+          </span>
+        </div>
       </div>
     </div>
 
