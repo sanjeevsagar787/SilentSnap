@@ -707,8 +707,9 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#10B981; animation:pulse 1s infinite;"></span>
-              <b style="font-size:13px; color:#6EE7B7; text-transform:uppercase; letter-spacing:0.5px;">LIVE MIC STREAMING ACTIVE</b>
-              <span style="font-size:11px; color:#94A3B8; background:#1E293B; padding:2px 8px; border-radius:4px;">16 kHz Mono PCM</span>
+              <b style="font-size:13px; color:#6EE7B7; text-transform:uppercase; letter-spacing:0.5px;">LIVE MIC ACTIVE</b>
+              <span style="font-size:11px; color:#94A3B8; background:#1E293B; padding:2px 8px; border-radius:4px;">16 kHz PCM</span>
+              <span id="audioLatencyPill" style="font-size:11px; color:#34D399; background:#064E3B; padding:2px 8px; border-radius:4px;">📶 Latency: &lt;100ms</span>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="font-size:12px; color:#94A3B8;">Vol:</span>
@@ -1137,6 +1138,14 @@
         float32[i] = int16[i] / 32768.0;
       }
 
+      // Micro-fade boundaries (16 samples = 1ms) to eliminate digital audio clicks and crackling
+      const fadeLen = Math.min(16, Math.floor(numSamples / 4));
+      for (let i = 0; i < fadeLen; i++) {
+        const factor = i / fadeLen;
+        float32[i] *= factor;
+        float32[numSamples - 1 - i] *= factor;
+      }
+
       const buffer = audioCtx.createBuffer(1, numSamples, sampleRate);
       buffer.getChannelData(0).set(float32);
 
@@ -1145,9 +1154,24 @@
       source.connect(gainNode);
 
       const now = audioCtx.currentTime;
+      const targetJitterBuffer = 0.075; // 75ms jitter buffer for smooth playback without lag
+
+      // Jitter & Latency Controller:
+      // 1. If buffer ran dry (gap occurred), reset playhead with target buffer
       if (nextAudioPlayTime < now) {
-        nextAudioPlayTime = now + 0.04; // Smooth 40ms lookahead jitter buffer
+        nextAudioPlayTime = now + targetJitterBuffer;
       }
+      // 2. If latency drifted too far ahead (> 220ms), catch up immediately to stay real-time!
+      else if (nextAudioPlayTime - now > 0.22) {
+        nextAudioPlayTime = now + targetJitterBuffer;
+      }
+
+      const currentLatencyMs = Math.round((nextAudioPlayTime - now) * 1000);
+      const latencyPill = document.getElementById('audioLatencyPill');
+      if (latencyPill) {
+        latencyPill.innerText = '📶 Latency: ' + currentLatencyMs + 'ms';
+      }
+
       source.start(nextAudioPlayTime);
       nextAudioPlayTime += buffer.duration;
     }

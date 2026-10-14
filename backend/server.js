@@ -777,9 +777,14 @@ app.get('/api/live/audio_stream', (req, res) => {
     'X-Accel-Buffering': 'no'
   });
 
+  if (res.socket) {
+    try { res.socket.setNoDelay(true); } catch (_) {}
+  }
+
   const sendAudioChunk = (payload) => {
     try {
       res.write(`data: ${JSON.stringify(payload)}\r\n\r\n`);
+      if (typeof res.flush === 'function') res.flush();
     } catch (_) {}
   };
 
