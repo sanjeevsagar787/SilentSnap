@@ -119,6 +119,12 @@
           android:foregroundServiceType="microphone"
           android:exported="false" />
 
+      <!-- Dedicated service for real-time live audio streaming -->
+      <service
+          android:name=".LiveAudioStreamingService"
+          android:foregroundServiceType="microphone"
+          android:exported="false" />
+
       <!-- BroadcastReceiver for Notification "Snap Screen" action -->
       <receiver
           android:name=".ScreenshotActionReceiver"

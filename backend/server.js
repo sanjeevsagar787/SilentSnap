@@ -55,6 +55,11 @@ let globalLatestLiveDeviceId = null;
 let globalLastLiveFrameTime = null;
 const liveStreamListeners = {}; // deviceId -> [sendFrameFn]
 
+// Real-Time Live Audio In-Memory Relay (Zero Disk Wear)
+let globalLatestLiveAudioTime = null;
+let globalLatestLiveAudioDeviceId = null;
+const liveAudioListeners = {}; // deviceId -> [sendAudioChunkFn]
+
 // ==========================================
 // Phone Endpoints (Called by Android devices)
 // ==========================================
@@ -188,6 +193,53 @@ app.post('/api/phone/live_frame', (req, res) => {
   res.json({ success: true, timestamp: now });
 });
 
+// Phone Upload Live Audio Chunk (High-Speed In-Memory Relay)
+app.post('/api/phone/live_audio_chunk', (req, res) => {
+  const { audioBase64, deviceId, deviceName, deviceModel, sampleRate, timestamp } = req.body;
+  const devId = deviceId || 'default_device';
+  const now = Date.now();
+
+  if (!devices[devId]) {
+    devices[devId] = {
+      deviceId: devId,
+      deviceName: deviceName || 'Android Device',
+      deviceModel: deviceModel || '',
+      commandQueue: [],
+      latestScreenshot: null
+    };
+  }
+
+  devices[devId].lastSeen = now;
+  devices[devId].lastLiveAudioTime = now;
+  globalLatestLiveAudioTime = now;
+  globalLatestLiveAudioDeviceId = devId;
+
+  if (audioBase64) {
+    const payload = {
+      audio: audioBase64,
+      sampleRate: sampleRate || 16000,
+      deviceId: devId,
+      timestamp: now
+    };
+
+    // Dispatch to device-specific listeners
+    if (liveAudioListeners[devId] && liveAudioListeners[devId].length > 0) {
+      liveAudioListeners[devId].forEach(listener => {
+        try { listener(payload); } catch (_) {}
+      });
+    }
+
+    // Dispatch to global listeners ('all')
+    if (liveAudioListeners['__global__'] && liveAudioListeners['__global__'].length > 0) {
+      liveAudioListeners['__global__'].forEach(listener => {
+        try { listener(payload); } catch (_) {}
+      });
+    }
+  }
+
+  res.json({ success: true, timestamp: now });
+});
+
 // Phone Upload Meeting Note & Audio
 app.post('/api/phone/upload_meeting', (req, res) => {
   try {
@@ -244,7 +296,10 @@ app.post('/api/cmd/:action', (req, res) => {
     'meeting_delete_all',
     'live_screen_start',
     'live_screen_stop',
-    'live_screen_heartbeat'
+    'live_screen_heartbeat',
+    'live_audio_start',
+    'live_audio_stop',
+    'live_audio_heartbeat'
   ];
 
   if (!validActions.includes(action)) {
@@ -370,7 +425,8 @@ app.get('/api/status', (req, res) => {
     meetingsCount: selected?.status?.meetingsCount ?? 0,
     lastSavedScreenshot: selected?.latestScreenshot || globalLatestScreenshot || 'None',
     isLiveStreaming: selected?.status?.isLiveStreaming ?? false,
-    hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes)
+    hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes),
+    isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false
   });
 });
 
@@ -704,6 +760,88 @@ app.get('/api/live/status', (req, res) => {
     secondsSinceLastFrame: lastTime ? Math.round((now - lastTime) / 1000) : null
   });
 });
+
+// ==========================================
+// Real-Time Live Audio Streaming Endpoints
+// ==========================================
+
+// 1. Real-Time Audio Event Stream (Browser plays with Web Audio API)
+app.get('/api/live/audio_stream', (req, res) => {
+  const targetDevice = req.query.deviceId || 'all';
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Pragma': 'no-cache',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+
+  const sendAudioChunk = (payload) => {
+    try {
+      res.write(`data: ${JSON.stringify(payload)}\r\n\r\n`);
+    } catch (_) {}
+  };
+
+  const listenerKey = (targetDevice === 'all') ? '__global__' : targetDevice;
+  if (!liveAudioListeners[listenerKey]) {
+    liveAudioListeners[listenerKey] = [];
+  }
+  liveAudioListeners[listenerKey].push(sendAudioChunk);
+
+  // Send initial ping so client knows connection is open
+  sendAudioChunk({ status: 'connected', target: targetDevice });
+
+  // Automatically start live audio on device
+  if (targetDevice === 'all') {
+    Object.values(devices).forEach(d => d.commandQueue.push('live_audio_start'));
+  } else if (devices[targetDevice]) {
+    devices[targetDevice].commandQueue.push('live_audio_start');
+  }
+
+  req.on('close', () => {
+    if (liveAudioListeners[listenerKey]) {
+      liveAudioListeners[listenerKey] = liveAudioListeners[listenerKey].filter(fn => fn !== sendAudioChunk);
+      if (liveAudioListeners[listenerKey].length === 0) {
+        // Automatically stop audio if no listeners remain
+        if (targetDevice === 'all') {
+          Object.values(devices).forEach(d => d.commandQueue.push('live_audio_stop'));
+        } else if (devices[targetDevice]) {
+          devices[targetDevice].commandQueue.push('live_audio_stop');
+        }
+      }
+    }
+  });
+});
+
+// 2. Live Audio Viewer Heartbeat (keeps microphone stream alive on phone)
+app.post('/api/live/audio_heartbeat', (req, res) => {
+  const target = req.query.deviceId || req.body?.deviceId || 'all';
+  if (target === 'all') {
+    Object.values(devices).forEach(d => d.commandQueue.push('live_audio_heartbeat'));
+  } else if (devices[target]) {
+    devices[target].commandQueue.push('live_audio_heartbeat');
+  }
+  res.json({ success: true, timestamp: Date.now() });
+});
+
+// 3. Live Audio Status Endpoint
+app.get('/api/live/audio_status', (req, res) => {
+  const targetDevice = req.query.deviceId;
+  const now = Date.now();
+
+  const dev = (targetDevice && targetDevice !== 'all') ? devices[targetDevice] : null;
+  const lastTime = dev ? dev.lastLiveAudioTime : globalLatestLiveAudioTime;
+  const isStreaming = dev ? Boolean(dev.status?.isLiveAudioStreaming) : Object.values(devices).some(d => d.status?.isLiveAudioStreaming);
+  const isFresh = lastTime ? (now - lastTime < 5000) : false;
+
+  res.json({
+    active: isStreaming || isFresh,
+    lastAudioTime: lastTime,
+    secondsSinceLastAudio: lastTime ? Math.round((now - lastTime) / 1000) : null
+  });
+});
+
 
 // Direct APK Download Endpoint
 app.get('/download/apk', (req, res) => {
