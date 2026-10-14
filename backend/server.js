@@ -633,10 +633,11 @@ app.get('/api/live/stream', (req, res) => {
   const targetDevice = req.query.deviceId || 'all';
 
   res.writeHead(200, {
-    'Content-Type': 'multipart/x-mixed-replace; boundary=--liveframe',
+    'Content-Type': 'multipart/x-mixed-replace; boundary=liveframe',
     'Cache-Control': 'no-cache, no-store, must-revalidate',
     'Pragma': 'no-cache',
-    'Connection': 'close'
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
   });
 
   const sendFrame = (buf) => {

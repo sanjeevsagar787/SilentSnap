@@ -95,6 +95,7 @@ function App(): React.JSX.Element {
   const [isCloudEnabled, setIsCloudEnabled] = useState(false);
   const [cloudUrlInput, setCloudUrlInput] = useState('');
   const [isCloudConnected, setIsCloudConnected] = useState(false);
+  const [isLiveActive, setIsLiveActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [lastCapturePath, setLastCapturePath] = useState<string | null>(null);
@@ -129,6 +130,9 @@ function App(): React.JSX.Element {
       const autoSnapRunning =
         await SilentSnapModule.isAutoSnapRunning();
       setIsAutoSnapActive(autoSnapRunning);
+
+      const liveStreaming = await SilentSnapModule.isLiveStreaming();
+      setIsLiveActive(liveStreaming);
 
       const iconHidden = await SilentSnapModule.isAppIconHidden();
       setIsIconHidden(iconHidden);
@@ -509,6 +513,35 @@ function App(): React.JSX.Element {
     }
   }, [cloudUrlInput, isCloudEnabled]);
 
+  // Toggle Real-Time Live Screen Stream to Node.js Dashboard
+  const handleToggleLiveStream = useCallback(async () => {
+    if (!isA11yEnabled) {
+      handleOpenSettings();
+      return;
+    }
+    if (!cloudUrlInput.trim()) {
+      Alert.alert(
+        'Server URL Required',
+        'Please enter and save your Node.js server URL below before starting Live Stream.',
+      );
+      return;
+    }
+
+    try {
+      if (isLiveActive) {
+        await SilentSnapModule.stopLiveStream();
+        setIsLiveActive(false);
+        ToastAndroid.show('Live screen streaming stopped', ToastAndroid.SHORT);
+      } else {
+        await SilentSnapModule.startLiveStream();
+        setIsLiveActive(true);
+        ToastAndroid.show('🔴 Live stream active! Streaming screen to Node.js dashboard.', ToastAndroid.LONG);
+      }
+    } catch (e: any) {
+      Alert.alert('Live Stream Error', e?.message ?? 'Failed to toggle live stream');
+    }
+  }, [isA11yEnabled, cloudUrlInput, isLiveActive, handleOpenSettings]);
+
   // Core capture
   const doCapture = useCallback(async (isDelayed = false) => {
     setIsCapturing(true);
@@ -552,7 +585,7 @@ function App(): React.JSX.Element {
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="light-content" backgroundColor="#0A0E1A" />
+      <StatusBar barStyle="light-content" />
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -661,6 +694,49 @@ function App(): React.JSX.Element {
                   {isAutoSnapActive
                     ? 'Snapping in background every 5s…'
                     : 'Switch to any app • stops when you open SilentSnap'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* 🔴 LIVE SCREEN STREAMING CARD */}
+          <Animated.View style={[styles.card, {opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Live Screen Streaming</Text>
+                  {isLiveActive && (
+                    <View style={[styles.liveIndicator, {backgroundColor: '#DC2626'}]}>
+                      <Text style={styles.liveText}>● LIVE NOW</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.cardDesc}>
+                  Stream phone screen silently to your Node.js Web Dashboard in real time without root or popups.
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.autoSnapButton,
+                isLiveActive ? {backgroundColor: '#DC2626', borderColor: '#EF4444'} : styles.autoSnapButtonIdle,
+                (!isA11yEnabled || !cloudUrlInput.trim()) && styles.buttonDisabled,
+              ]}
+              activeOpacity={0.8}
+              onPress={handleToggleLiveStream}
+              disabled={!isA11yEnabled}>
+              <Text style={styles.autoSnapBtnIcon}>
+                {isLiveActive ? '⏹️' : '🔴'}
+              </Text>
+              <View style={styles.buttonTextCol}>
+                <Text style={styles.autoSnapBtnText}>
+                  {isLiveActive ? 'Stop Live Screen Stream' : 'Start Live Screen Stream'}
+                </Text>
+                <Text style={styles.autoSnapBtnSub}>
+                  {isLiveActive
+                    ? 'Streaming live frames to your Node.js dashboard…'
+                    : 'Watch your phone screen in real time from browser'}
                 </Text>
               </View>
             </TouchableOpacity>

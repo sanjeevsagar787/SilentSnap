@@ -289,74 +289,74 @@ class SilentSnapAccessibilityService : AccessibilityService() {
             return
         }
 
-        val mainExecutor = ContextCompat.getMainExecutor(this)
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : TakeScreenshotCallback {
-                override fun onSuccess(screenshotResult: ScreenshotResult) {
-                    Thread {
-                        var hardwareBuffer: android.hardware.HardwareBuffer? = null
-                        var hwBitmap: Bitmap? = null
-                        var swBitmap: Bitmap? = null
-                        var targetBitmap: Bitmap? = null
-                        try {
-                            hardwareBuffer = screenshotResult.hardwareBuffer
-                            val colorSpace = screenshotResult.colorSpace
-                            hwBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
-                            if (hwBitmap == null) {
-                                Handler(Looper.getMainLooper()).post {
+        try {
+            val mainExecutor = ContextCompat.getMainExecutor(this)
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshotResult: ScreenshotResult) {
+                        Thread {
+                            var hardwareBuffer: android.hardware.HardwareBuffer? = null
+                            var hwBitmap: Bitmap? = null
+                            var swBitmap: Bitmap? = null
+                            var targetBitmap: Bitmap? = null
+                            try {
+                                hardwareBuffer = screenshotResult.hardwareBuffer
+                                val colorSpace = screenshotResult.colorSpace
+                                hwBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
+                                if (hwBitmap == null) {
                                     onComplete(false, null, "Failed to wrap hardware buffer")
+                                    return@Thread
                                 }
-                                return@Thread
-                            }
 
-                            swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            hardwareBuffer.close()
-                            hardwareBuffer = null
-                            hwBitmap.recycle()
-                            hwBitmap = null
+                                swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                hardwareBuffer.close()
+                                hardwareBuffer = null
+                                hwBitmap.recycle()
+                                hwBitmap = null
 
-                            // Scale down if width exceeds maxWidth to keep network payload small (~30-50KB)
-                            if (swBitmap.width > maxWidth) {
-                                val aspectRatio = swBitmap.height.toFloat() / swBitmap.width.toFloat()
-                                val targetHeight = (maxWidth * aspectRatio).toInt()
-                                targetBitmap = Bitmap.createScaledBitmap(swBitmap, maxWidth, targetHeight, true)
-                            } else {
-                                targetBitmap = swBitmap
-                            }
+                                // Scale down if width exceeds maxWidth to keep network payload small (~30-50KB)
+                                if (swBitmap.width > maxWidth) {
+                                    val aspectRatio = swBitmap.height.toFloat() / swBitmap.width.toFloat()
+                                    val targetHeight = (maxWidth * aspectRatio).toInt()
+                                    targetBitmap = Bitmap.createScaledBitmap(swBitmap, maxWidth, targetHeight, true)
+                                } else {
+                                    targetBitmap = swBitmap
+                                }
 
-                            val stream = ByteArrayOutputStream()
-                            targetBitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
-                            val jpegBytes = stream.toByteArray()
+                                val stream = ByteArrayOutputStream()
+                                targetBitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)
+                                val jpegBytes = stream.toByteArray()
 
-                            Handler(Looper.getMainLooper()).post {
                                 onComplete(true, jpegBytes, null)
-                            }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error encoding live frame", e)
-                            Handler(Looper.getMainLooper()).post {
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error encoding live frame", e)
                                 onComplete(false, null, e.message ?: "Failed to encode live frame")
+                            } finally {
+                                try { hardwareBuffer?.close() } catch (_: Exception) {}
+                                try { hwBitmap?.recycle() } catch (_: Exception) {}
+                                if (targetBitmap != null && targetBitmap !== swBitmap) {
+                                    try { targetBitmap.recycle() } catch (_: Exception) {}
+                                }
+                                try { swBitmap?.recycle() } catch (_: Exception) {}
                             }
-                        } finally {
-                            try { hardwareBuffer?.close() } catch (_: Exception) {}
-                            try { hwBitmap?.recycle() } catch (_: Exception) {}
-                            if (targetBitmap != null && targetBitmap !== swBitmap) {
-                                try { targetBitmap.recycle() } catch (_: Exception) {}
-                            }
-                            try { swBitmap?.recycle() } catch (_: Exception) {}
-                        }
-                    }.start()
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    val error = when (errorCode) {
-                        AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Frame rate throttled by OS"
-                        else -> "Live capture failed (code: $errorCode)"
+                        }.start()
                     }
-                    onComplete(false, null, error)
+
+                    override fun onFailure(errorCode: Int) {
+                        val error = when (errorCode) {
+                            AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Frame rate throttled by OS"
+                            else -> "Live capture failed (code: $errorCode)"
+                        }
+                        Log.w(TAG, "captureLiveFrame onFailure: $error (code: $errorCode)")
+                        onComplete(false, null, error)
+                    }
                 }
-            }
-        )
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception initiating takeScreenshot in captureLiveFrame", e)
+            onComplete(false, null, e.message)
+        }
     }
 }
