@@ -2,6 +2,7 @@ package com.silentsnap
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
@@ -301,6 +302,20 @@ object CloudSyncManager {
         isLiveStreaming = true
         val appContext = context.applicationContext
 
+        // Ensure background service is running to prevent OS sleep / process termination
+        if (!BackgroundCaptureService.isRunning) {
+            try {
+                val bgIntent = Intent(appContext, BackgroundCaptureService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    appContext.startForegroundService(bgIntent)
+                } else {
+                    appContext.startService(bgIntent)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to start background service for live stream", e)
+            }
+        }
+
         liveStreamThread = Thread {
             Log.i(TAG, "Live screen streaming loop started to: $serverUrl")
             while (isLiveStreaming) {
@@ -320,9 +335,11 @@ object CloudSyncManager {
                 val latch = CountDownLatch(1)
                 var liveFrameBytes: ByteArray? = null
 
-                a11y.captureLiveFrame(maxWidth = 720, quality = 68) { success, bytes, _ ->
+                a11y.captureLiveFrame(maxWidth = 720, quality = 68) { success, bytes, errMsg ->
                     if (success && bytes != null) {
                         liveFrameBytes = bytes
+                    } else if (errMsg != null) {
+                        Log.w(TAG, "captureLiveFrame failed: $errMsg")
                     }
                     latch.countDown()
                 }
@@ -390,7 +407,10 @@ object CloudSyncManager {
             os.flush()
         }
 
-        conn.responseCode
+        val code = conn.responseCode
+        if (code != 200) {
+            Log.w(TAG, "Live frame upload failed with HTTP status $code")
+        }
         conn.disconnect()
     }
 
