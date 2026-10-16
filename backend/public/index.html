@@ -360,6 +360,81 @@
       transform: translateY(-3px);
     }
 
+    /* Remote File Explorer & Device Gallery Styles */
+    .file-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid #1E293B;
+      transition: background 0.15s ease;
+    }
+    .file-item-row:hover {
+      background: rgba(30, 41, 59, 0.5);
+    }
+    .file-item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+    .file-item-icon {
+      font-size: 20px;
+      width: 28px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .file-item-name {
+      font-weight: 500;
+      color: #F1F5F9;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-item-name:hover {
+      color: #38BDF8;
+    }
+    .file-item-meta {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      font-size: 11px;
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .file-shortcut-chip {
+      background: #1E293B;
+      border: 1px solid #334155;
+      color: #E2E8F0;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .file-shortcut-chip:hover {
+      background: #334155;
+      border-color: #38BDF8;
+      color: #38BDF8;
+      transform: translateY(-1px);
+    }
+    .album-pill {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #1E293B;
+      color: #38BDF8;
+      font-weight: 600;
+      border: 1px solid #334155;
+    }
+
     .img-thumb-wrap {
       width: 100%;
       height: 180px;
@@ -2411,24 +2486,100 @@
       </div>
     </div>
 
-    <!-- Private Storage & Gallery -->
-    <div class="vault-section">
-      <div class="panel-title">
-        <span>📁 Private Folder Vault Gallery (<span id="galleryCount">0</span> images)</span>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('sync_all')">🔄 Sync from
-            Phone</button>
-          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹
-            Delete on Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️
-            Delete on Server</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄
-            Refresh</button>
+    <!-- 🗂️ Device Storage, Photos & Remote File Explorer Suite -->
+    <div class="vault-section" id="storageSuiteSection">
+      <!-- Top Navigation Tabs -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:10px; padding:3px; gap:4px;">
+          <button class="comms-tab-btn active" id="tabSuitePhotos" onclick="switchSuiteView('photos')">
+            📷 Device Photos (<span id="devicePhotosCount">0</span>)
+          </button>
+          <button class="comms-tab-btn" id="tabSuiteFiles" onclick="switchSuiteView('files')">
+            🗂️ Remote File Explorer
+          </button>
+          <button class="comms-tab-btn" id="tabSuiteVault" onclick="switchSuiteView('vault')">
+            🔒 Private Vault (<span id="galleryCount">0</span>)
+          </button>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button class="btn-sync" id="btnSyncSuite" style="padding:6px 12px; font-size:11px;" onclick="syncSuiteActive()">
+            🔄 Scan Phone
+          </button>
         </div>
       </div>
 
-      <div class="gallery-grid" id="galleryGrid">
-        <div class="empty-state">Loading private storage images…</div>
+      <!-- VIEW 1: Device Photo Gallery -->
+      <div id="viewSuitePhotos">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="galleryAlbumFilter" onchange="filterGalleryAlbum()" style="background:#0F172A; border:1px solid #334155; color:#F8FAFC; border-radius:8px; padding:6px 12px; font-size:12px; cursor:pointer;">
+              <option value="all">📂 All Albums</option>
+              <option value="Camera">📷 Camera</option>
+              <option value="WhatsApp">💬 WhatsApp</option>
+              <option value="Screenshots">📱 Screenshots</option>
+              <option value="Pictures">🖼️ Pictures</option>
+              <option value="Download">📥 Download</option>
+            </select>
+            <span style="font-size:12px; color:#64748B;" id="galleryAlbumCount">Showing all photos</span>
+          </div>
+          <button class="btn-sync" style="padding:6px 14px; font-size:11px;" onclick="syncDevicePhotos()">🔄 Scan Device Gallery</button>
+        </div>
+
+        <div class="gallery-grid" id="devicePhotosGrid">
+          <div class="empty-state">
+            <div style="font-size:32px; margin-bottom:8px;">📷</div>
+            <div>No device photos synced yet. Click "Scan Device Gallery" above to pull photos from the phone!</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: Remote File Explorer -->
+      <div id="viewSuiteFiles" style="display:none;">
+        <!-- Quick Root Shortcuts -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;" id="fileExplorerShortcuts">
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0')">📁 Internal Storage</button>
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0/DCIM/Camera')">📷 Camera DCIM</button>
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0/Download')">📥 Downloads</button>
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0/Documents')">📄 Documents</button>
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0/Pictures')">🖼️ Pictures</button>
+          <button class="file-shortcut-chip" onclick="browseDirectory('/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media')">💬 WhatsApp Media</button>
+        </div>
+
+        <!-- Breadcrumbs Navigation & Search Bar -->
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:8px 12px; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; font-size:13px; color:#94A3B8; flex:1; min-width:250px; overflow-x:auto;">
+            <button onclick="browseUpDirectory()" style="background:#1E293B; border:none; color:#F1F5F9; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;" title="Go Up One Level">⬆️ Up</button>
+            <span style="color:#64748B;">Path:</span>
+            <span id="currentDirPath" style="color:#38BDF8; font-family:monospace; font-weight:600;">/storage/emulated/0</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="fileSearchInput" placeholder="🔍 Filter in folder..." oninput="filterFilesList()" style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; border-radius:6px; padding:4px 10px; font-size:12px; width:160px;" />
+            <button onclick="refreshCurrentDirectory()" style="background:#1E293B; border:none; color:#F1F5F9; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">🔄</button>
+          </div>
+        </div>
+
+        <!-- Files List Container -->
+        <div id="fileExplorerListContainer" style="background:#0F172A; border:1px solid #1E293B; border-radius:8px; overflow:hidden;">
+          <div class="empty-state">Loading file system...</div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: Private Vault Gallery (Original) -->
+      <div id="viewSuiteVault" style="display:none;">
+        <div class="panel-title" style="margin-top:0; border-top:none; padding-top:0;">
+          <span style="font-size:13px; color:#94A3B8;">Isolated stealth screenshots (.nomedia protected)</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('sync_all')">🔄 Sync from Phone</button>
+            <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹 Delete on Phone</button>
+            <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️ Delete on Server</button>
+            <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄 Refresh</button>
+          </div>
+        </div>
+
+        <div class="gallery-grid" id="galleryGrid">
+          <div class="empty-state">Loading private storage images…</div>
+        </div>
       </div>
     </div>
   </div>
@@ -2613,6 +2764,8 @@
           initInboxWebSocket();
           loadCallLogs();
           initCallLogWebSocket();
+          loadDevicePhotos();
+          initFilesWebSocket();
           fetchDeviceLocation();
           if (!mapInitialized) {
             setTimeout(initLocationMap, 400);
@@ -2678,6 +2831,10 @@
       if (callLogWs) {
         try { callLogWs.close(); } catch (_) { }
         callLogWs = null;
+      }
+      if (filesWs) {
+        try { filesWs.close(); } catch (_) { }
+        filesWs = null;
       }
 
       showPinLockOverlay('Dashboard locked');
@@ -2825,7 +2982,12 @@
       initInboxWebSocket();
       loadCallLogs();
       initCallLogWebSocket();
+      loadDevicePhotos();
+      initFilesWebSocket();
       fetchDeviceLocation();
+      if (isLiveActive) {
+        connectLiveScreenWs();
+      }
 
       // Trigger status update for the selected device
       fetch('/api/status?deviceId=' + encodeURIComponent(devId))
@@ -2949,6 +3111,8 @@
     let liveMode = 'live'; // 'live' or 'snap'
     let liveHeartbeatTimer = null;
     let liveFramePollTimer = null;
+    let liveScreenWs = null;
+    let liveScreenLastFrameTime = 0;
     let liveFrameCount = 0;
     let liveFpsStartTime = Date.now();
     let usePollFallback = false;
@@ -3010,6 +3174,10 @@
 
     async function stopLiveStream() {
       isLiveActive = false;
+      if (liveScreenWs) {
+        try { liveScreenWs.close(1000, 'User stopped stream'); } catch (_) {}
+        liveScreenWs = null;
+      }
       if (liveHeartbeatTimer) {
         clearInterval(liveHeartbeatTimer);
         liveHeartbeatTimer = null;
@@ -3359,16 +3527,90 @@
       if (placeholder) placeholder.style.display = 'none';
       liveImg.style.display = 'block';
 
-      if (!usePollFallback) {
-        let streamUrl = '/api/live/stream?t=' + Date.now();
-        if (selectedDeviceId !== 'all') {
-          streamUrl += '&deviceId=' + encodeURIComponent(selectedDeviceId);
-        }
-        liveImg.src = streamUrl;
-      } else {
-        startPollingFrames();
-      }
+      connectLiveScreenWs();
     }
+
+    function connectLiveScreenWs() {
+      if (liveScreenWs) {
+        try { liveScreenWs.close(); } catch (_) {}
+        liveScreenWs = null;
+      }
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const token = (typeof getAuthToken === 'function') ? getAuthToken() : (sessionStorage.getItem('ss_token') || '');
+      let wsUrl = `${protocol}//${window.location.host}/ws/screen/client?token=${encodeURIComponent(token)}`;
+      if (selectedDeviceId && selectedDeviceId !== 'all') {
+        wsUrl += `&deviceId=${encodeURIComponent(selectedDeviceId)}`;
+      } else {
+        wsUrl += `&deviceId=all`;
+      }
+
+      console.log('[LiveScreen WS] Connecting to:', wsUrl);
+      const ws = new WebSocket(wsUrl);
+      ws.binaryType = 'blob';
+      liveScreenWs = ws;
+      liveScreenLastFrameTime = Date.now();
+
+      ws.onopen = function () {
+        console.log('[LiveScreen WS] ⚡ Connected (Ultra-low latency WebSocket stream)');
+        const latencyBadge = document.getElementById('liveLatencyBadge');
+        if (latencyBadge) {
+          latencyBadge.title = 'WebSocket Ultra-Low Latency Mode';
+        }
+      };
+
+      ws.onmessage = function (event) {
+        if (!isLiveActive) return;
+        const now = Date.now();
+        const latency = liveScreenLastFrameTime ? Math.max(10, Math.min(250, now - liveScreenLastFrameTime)) : 35;
+        liveScreenLastFrameTime = now;
+
+        if (event.data instanceof Blob) {
+          const blob = event.data;
+          if (blob.size < 100) return;
+
+          const liveImg = document.getElementById('liveStreamImg');
+          const placeholder = document.getElementById('liveIdlePlaceholder');
+          if (!liveImg) return;
+
+          const objUrl = URL.createObjectURL(blob);
+          const oldSrc = liveImg.src;
+
+          liveImg.onload = function () {
+            if (oldSrc && oldSrc.startsWith('blob:')) {
+              URL.revokeObjectURL(oldSrc);
+            }
+            handleLiveStreamLoad(latency);
+          };
+          liveImg.onerror = function () {
+            if (oldSrc && oldSrc.startsWith('blob:')) {
+              URL.revokeObjectURL(oldSrc);
+            }
+          };
+
+          liveImg.src = objUrl;
+          if (placeholder) placeholder.style.display = 'none';
+          liveImg.style.display = 'block';
+        }
+      };
+
+      ws.onerror = function (err) {
+        console.warn('[LiveScreen WS] WebSocket error:', err);
+      };
+
+      ws.onclose = function (event) {
+        console.log('[LiveScreen WS] Disconnected (code: ' + event.code + ')');
+        if (isLiveActive) {
+          setTimeout(function () {
+            if (isLiveActive && (!liveScreenWs || liveScreenWs.readyState === WebSocket.CLOSED)) {
+              console.log('[LiveScreen WS] Reconnecting screen stream...');
+              connectLiveScreenWs();
+            }
+          }, 1500);
+        }
+      };
+    }
+
 
     function startPollingFrames() {
       if (liveFramePollTimer) clearInterval(liveFramePollTimer);
@@ -3765,6 +4007,436 @@
       } catch (e) {
         console.error('Failed to load gallery', e);
       }
+    }
+
+    // ==========================================
+    // 🗂️ Storage Suite, Photos & Remote File Explorer
+    // ==========================================
+    let currentSuiteView = 'photos';
+    let globalDevicePhotos = [];
+    let currentGalleryAlbum = 'all';
+    let globalFileExplorerData = null;
+    let currentExplorerPath = '/storage/emulated/0';
+    let filesWs = null;
+    let filesWsReconnectTimer = null;
+
+    function switchSuiteView(view) {
+      currentSuiteView = view;
+      const tabPhotos = document.getElementById('tabSuitePhotos');
+      const tabFiles = document.getElementById('tabSuiteFiles');
+      const tabVault = document.getElementById('tabSuiteVault');
+      const viewPhotos = document.getElementById('viewSuitePhotos');
+      const viewFiles = document.getElementById('viewSuiteFiles');
+      const viewVault = document.getElementById('viewSuiteVault');
+
+      if (tabPhotos) tabPhotos.className = 'comms-tab-btn ' + (view === 'photos' ? 'active' : '');
+      if (tabFiles) tabFiles.className = 'comms-tab-btn ' + (view === 'files' ? 'active' : '');
+      if (tabVault) tabVault.className = 'comms-tab-btn ' + (view === 'vault' ? 'active' : '');
+
+      if (viewPhotos) viewPhotos.style.display = (view === 'photos') ? 'block' : 'none';
+      if (viewFiles) viewFiles.style.display = (view === 'files') ? 'block' : 'none';
+      if (viewVault) viewVault.style.display = (view === 'vault') ? 'block' : 'none';
+
+      if (view === 'photos') {
+        loadDevicePhotos();
+      } else if (view === 'files') {
+        if (!globalFileExplorerData) {
+          browseDirectory(currentExplorerPath);
+        }
+      } else if (view === 'vault') {
+        loadGallery();
+      }
+    }
+
+    function syncSuiteActive() {
+      if (currentSuiteView === 'photos') {
+        syncDevicePhotos();
+      } else if (currentSuiteView === 'files') {
+        refreshCurrentDirectory();
+      } else {
+        sendCmd('sync_all');
+      }
+    }
+
+    function initFilesWebSocket() {
+      if (isDashboardLocked) return;
+
+      if (filesWs) {
+        try { filesWs.close(); } catch (_) { }
+        filesWs = null;
+      }
+      if (filesWsReconnectTimer) {
+        clearTimeout(filesWsReconnectTimer);
+        filesWsReconnectTimer = null;
+      }
+
+      const proto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+      const wsParams = [];
+      if (selectedDeviceId !== 'all') wsParams.push(`deviceId=${encodeURIComponent(selectedDeviceId)}`);
+      if (currentDashboardToken) wsParams.push(`token=${encodeURIComponent(currentDashboardToken)}`);
+      const wsUrl = `${proto}//${window.location.host}/ws/files/client${wsParams.length > 0 ? '?' + wsParams.join('&') : ''}`;
+
+      try {
+        filesWs = new WebSocket(wsUrl);
+
+        filesWs.onopen = function () {
+          console.log('[SilentSnap UI] 📁 Files & Gallery WebSocket connected');
+        };
+
+        filesWs.onmessage = function (evt) {
+          try {
+            const data = JSON.parse(evt.data);
+            if (data.type === 'initial' && Array.isArray(data.photos)) {
+              globalDevicePhotos = data.photos;
+              renderDevicePhotos();
+            } else if (data.type === 'sync_gallery' && Array.isArray(data.photos)) {
+              globalDevicePhotos = data.photos;
+              renderDevicePhotos();
+              showToast(`📸 Received ${data.photos.length} photos from phone!`, false);
+            } else if (data.type === 'browse_result') {
+              globalFileExplorerData = data;
+              currentExplorerPath = data.currentPath || currentExplorerPath;
+              renderFileExplorer(data);
+            } else if (data.type === 'file_data') {
+              if (data.dataBase64) {
+                const mime = data.fileName && data.fileName.endsWith('.jpg') ? 'image/jpeg' :
+                             data.fileName && data.fileName.endsWith('.png') ? 'image/png' : 'application/octet-stream';
+                const blob = b64toBlob(data.dataBase64, mime);
+                triggerBlobDownload(blob, data.fileName || 'downloaded_file');
+                showToast(`💾 Downloaded ${data.fileName} (${(data.fileSize / 1024).toFixed(1)} KB)`, false);
+              }
+            } else if (data.type === 'thumbnail_data') {
+              if (data.thumbBase64 && data.mediaId) {
+                const imgEl = document.getElementById('thumb_img_' + data.mediaId);
+                if (imgEl) imgEl.src = 'data:image/jpeg;base64,' + data.thumbBase64;
+              }
+            } else if (data.type === 'file_error') {
+              showToast('⚠️ ' + (data.error || 'File operation failed'), true);
+            }
+          } catch (e) {
+            console.error('[Files WS Parse Error]', e);
+          }
+        };
+
+        filesWs.onerror = function (err) {
+          console.warn('[Files WS Error]', err);
+        };
+
+        filesWs.onclose = function () {
+          if (!isDashboardLocked) {
+            filesWsReconnectTimer = setTimeout(initFilesWebSocket, 5000);
+          }
+        };
+      } catch (e) {
+        console.error('[Files WS Init Error]', e);
+      }
+    }
+
+    async function loadDevicePhotos() {
+      try {
+        const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'all';
+        const res = await fetch('/api/device/' + encodeURIComponent(devId) + '/gallery');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.photos)) {
+          globalDevicePhotos = data.photos;
+          renderDevicePhotos();
+        }
+      } catch (e) {
+        console.warn('Failed to load device photos:', e);
+      }
+    }
+
+    function syncDevicePhotos() {
+      showToast('🔄 Scanning phone photos...', false);
+      if (filesWs && filesWs.readyState === WebSocket.OPEN) {
+        filesWs.send(JSON.stringify({ action: 'sync_gallery', deviceId: selectedDeviceId }));
+      }
+      sendCmd('sync_gallery');
+    }
+
+    function renderDevicePhotos() {
+      const grid = document.getElementById('devicePhotosGrid');
+      const countEl = document.getElementById('devicePhotosCount');
+      if (countEl) countEl.innerText = globalDevicePhotos.length;
+
+      // Extract unique albums for filter dropdown
+      const albumFilter = document.getElementById('galleryAlbumFilter');
+      if (albumFilter) {
+        const albums = new Set();
+        globalDevicePhotos.forEach(p => { if (p.album) albums.add(p.album); });
+        let optHtml = '<option value="all">📂 All Albums (' + globalDevicePhotos.length + ')</option>';
+        albums.forEach(a => {
+          const c = globalDevicePhotos.filter(p => p.album === a).length;
+          const isSel = (currentGalleryAlbum === a) ? 'selected' : '';
+          optHtml += `<option value="${escapeHtml(a)}" ${isSel}>📁 ${escapeHtml(a)} (${c})</option>`;
+        });
+        albumFilter.innerHTML = optHtml;
+      }
+
+      let filtered = globalDevicePhotos;
+      if (currentGalleryAlbum !== 'all') {
+        filtered = filtered.filter(p => p.album === currentGalleryAlbum);
+      }
+
+      const albumCountEl = document.getElementById('galleryAlbumCount');
+      if (albumCountEl) {
+        albumCountEl.innerText = `Showing ${filtered.length} of ${globalDevicePhotos.length} photos`;
+      }
+
+      if (!filtered || filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
+            <div style="font-size:36px; margin-bottom:8px;">📷</div>
+            <div style="font-weight:600; color:#F1F5F9; margin-bottom:4px;">No photos found</div>
+            <div style="font-size:12px; color:#64748B; margin-bottom:12px;">Make sure Storage / Media permission is allowed on the phone.</div>
+            <button class="btn-sync" style="padding:6px 14px; font-size:12px;" onclick="syncDevicePhotos()">🔄 Scan Device Gallery</button>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+      filtered.forEach(photo => {
+        const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
+        const dlUrl = '/api/device/' + encodeURIComponent(devId) + '/download_file?mediaId=' + photo.id;
+        html += '<div class="img-card">';
+        html += '  <div class="img-thumb-wrap" onclick="previewDevicePhoto(' + photo.id + ', \'' + escapeHtml(photo.name) + '\', \'' + photo.sizeFormatted + '\', \'' + photo.dateFormatted + '\', \'' + escapeHtml(photo.album) + '\')">';
+        html += '    <div style="position:absolute; top:8px; left:8px; z-index:2;">';
+        html += '      <span class="album-pill">📁 ' + escapeHtml(photo.album || 'Camera') + '</span>';
+        html += '    </div>';
+        html += '    <img class="img-thumb" id="thumb_img_' + photo.id + '" src="' + dlUrl + '" alt="' + escapeHtml(photo.name) + '" loading="lazy" onerror="requestThumbnail(' + photo.id + ', this)" />';
+        html += '  </div>';
+        html += '  <div class="img-info">';
+        html += '    <div class="img-name" title="' + escapeHtml(photo.name) + '">' + escapeHtml(photo.name) + '</div>';
+        html += '    <div class="img-meta">' + photo.dateFormatted + ' • ' + photo.sizeFormatted + '</div>';
+        html += '    <div class="img-btn-row">';
+        html += '      <button class="img-btn" style="background:#2563EB; flex:1;" onclick="downloadDevicePhoto(' + photo.id + ', \'' + escapeHtml(photo.name) + '\')">⬇️ Download</button>';
+        html += '      <button class="img-btn" style="background:#475569;" onclick="previewDevicePhoto(' + photo.id + ', \'' + escapeHtml(photo.name) + '\', \'' + photo.sizeFormatted + '\', \'' + photo.dateFormatted + '\', \'' + escapeHtml(photo.album) + '\')">👁️ View</button>';
+        html += '    </div>';
+        html += '  </div>';
+        html += '</div>';
+      });
+
+      grid.innerHTML = html;
+    }
+
+    function filterGalleryAlbum() {
+      const sel = document.getElementById('galleryAlbumFilter');
+      if (sel) {
+        currentGalleryAlbum = sel.value;
+        renderDevicePhotos();
+      }
+    }
+
+    function requestThumbnail(mediaId, imgEl) {
+      if (filesWs && filesWs.readyState === WebSocket.OPEN) {
+        filesWs.send(JSON.stringify({ action: 'get_thumbnail', mediaId: mediaId, requestId: 'thumb_' + mediaId }));
+      }
+    }
+
+    function downloadDevicePhoto(mediaId, fileName) {
+      showToast('⏳ Requesting photo from phone...', false);
+      if (filesWs && filesWs.readyState === WebSocket.OPEN) {
+        filesWs.send(JSON.stringify({ action: 'download_file', mediaId: mediaId, requestId: 'photo_' + mediaId + '_' + Date.now() }));
+      } else {
+        const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
+        window.open('/api/device/' + encodeURIComponent(devId) + '/download_file?mediaId=' + mediaId, '_blank');
+      }
+    }
+
+    function previewDevicePhoto(mediaId, name, size, date, album) {
+      const modal = document.getElementById('imageModal');
+      const modalImg = document.getElementById('modalImg');
+      if (!modal || !modalImg) return;
+      showToast('Loading full image preview...', false);
+      const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
+      modalImg.src = '/api/device/' + encodeURIComponent(devId) + '/download_file?mediaId=' + mediaId;
+      modal.style.display = 'flex';
+    }
+
+    // ==========================================
+    // 🗂️ Remote File Explorer Navigation
+    // ==========================================
+
+    function browseDirectory(path) {
+      currentExplorerPath = path || '/storage/emulated/0';
+      const container = document.getElementById('fileExplorerListContainer');
+      const pathEl = document.getElementById('currentDirPath');
+      if (pathEl) pathEl.innerText = currentExplorerPath;
+      if (container) {
+        container.innerHTML = '<div class="empty-state" style="padding:40px;"><div style="font-size:28px; margin-bottom:8px;">⏳</div><div>Browsing phone files at ' + escapeHtml(currentExplorerPath) + '...</div></div>';
+      }
+
+      if (filesWs && filesWs.readyState === WebSocket.OPEN) {
+        filesWs.send(JSON.stringify({
+          action: 'browse',
+          path: currentExplorerPath,
+          deviceId: selectedDeviceId,
+          requestId: 'browse_' + Date.now()
+        }));
+      } else {
+        const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
+        fetch('/api/device/' + encodeURIComponent(devId) + '/browse?path=' + encodeURIComponent(currentExplorerPath))
+          .then(r => r.json())
+          .then(d => {
+            if (d.cached) {
+              globalFileExplorerData = d.cached;
+              renderFileExplorer(d.cached);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function refreshCurrentDirectory() {
+      browseDirectory(currentExplorerPath);
+    }
+
+    function browseUpDirectory() {
+      if (!currentExplorerPath || currentExplorerPath === '/storage/emulated/0' || currentExplorerPath === '/') {
+        showToast('Already at root internal storage directory', false);
+        return;
+      }
+      const parts = currentExplorerPath.replace(/\/+$/, '').split('/');
+      parts.pop();
+      const parentPath = parts.join('/') || '/storage/emulated/0';
+      browseDirectory(parentPath);
+    }
+
+    function renderFileExplorer(data) {
+      const container = document.getElementById('fileExplorerListContainer');
+      const pathEl = document.getElementById('currentDirPath');
+      if (!container || !data) return;
+
+      currentExplorerPath = data.currentPath || currentExplorerPath;
+      if (pathEl) pathEl.innerText = currentExplorerPath;
+
+      // Update shortcuts if provided
+      if (Array.isArray(data.shortcuts)) {
+        const scContainer = document.getElementById('fileExplorerShortcuts');
+        if (scContainer) {
+          let scHtml = '';
+          data.shortcuts.forEach(sc => {
+            scHtml += `<button class="file-shortcut-chip" onclick="browseDirectory('${escapeHtml(sc.path)}')">${escapeHtml(sc.name)}</button>`;
+          });
+          scContainer.innerHTML = scHtml;
+        }
+      }
+
+      if (data.error) {
+        container.innerHTML = `
+          <div class="empty-state" style="padding:40px 20px; color:#EF4444;">
+            <div style="font-size:32px; margin-bottom:8px;">⚠️</div>
+            <div style="font-weight:600; margin-bottom:4px;">Cannot access folder</div>
+            <div style="font-size:12px; color:#94A3B8; margin-bottom:12px;">${escapeHtml(data.error)}</div>
+            <button class="btn-sync" onclick="browseDirectory('/storage/emulated/0')">📁 Back to Root</button>
+          </div>
+        `;
+        return;
+      }
+
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-state" style="padding:40px;"><div style="font-size:32px; margin-bottom:8px;">📂</div><div>Empty directory (0 files or folders)</div></div>';
+        return;
+      }
+
+      let html = '';
+      items.forEach(item => {
+        const isDir = item.isDir;
+        const icon = isDir ? '📁' : getFileIcon(item.extension);
+        const nameEsc = escapeHtml(item.name);
+        const pathEsc = escapeHtml(item.path);
+
+        html += '<div class="file-item-row" data-filename="' + nameEsc.toLowerCase() + '">';
+        html += '  <div class="file-item-left" onclick="' + (isDir ? 'browseDirectory(\'' + pathEsc + '\')' : 'downloadFileFromPhone(\'' + pathEsc + '\', -1, \'' + nameEsc + '\')') + '">';
+        html += '    <span class="file-item-icon">' + icon + '</span>';
+        html += '    <div style="min-width:0;">';
+        html += '      <div class="file-item-name">' + nameEsc + '</div>';
+        html += '      <div style="font-size:11px; color:#64748B;">' + item.modifiedFormatted + '</div>';
+        html += '    </div>';
+        html += '  </div>';
+        html += '  <div class="file-item-meta">';
+        html += '    <span>' + item.sizeFormatted + '</span>';
+        if (!isDir) {
+          html += '    <button class="img-btn" style="background:#2563EB; padding:4px 10px; font-size:11px;" onclick="downloadFileFromPhone(\'' + pathEsc + '\', -1, \'' + nameEsc + '\')">⬇️ Download</button>';
+        } else {
+          html += '    <button class="img-btn" style="background:#334155; padding:4px 10px; font-size:11px;" onclick="browseDirectory(\'' + pathEsc + '\')">📂 Open</button>';
+        }
+        html += '  </div>';
+        html += '</div>';
+      });
+
+      container.innerHTML = html;
+    }
+
+    function getFileIcon(ext) {
+      if (!ext) return '📄';
+      const e = ext.toLowerCase();
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'].includes(e)) return '🖼️';
+      if (['mp4', 'mkv', 'avi', 'mov', '3gp', 'webm'].includes(e)) return '🎬';
+      if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'].includes(e)) return '🎵';
+      if (['pdf'].includes(e)) return '📕';
+      if (['doc', 'docx', 'txt', 'rtf'].includes(e)) return '📝';
+      if (['xls', 'xlsx', 'csv'].includes(e)) return '📊';
+      if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) return '📦';
+      if (['apk'].includes(e)) return '📱';
+      return '📄';
+    }
+
+    function filterFilesList() {
+      const q = (document.getElementById('fileSearchInput')?.value || '').toLowerCase().trim();
+      const rows = document.querySelectorAll('#fileExplorerListContainer .file-item-row');
+      rows.forEach(row => {
+        const fname = row.getAttribute('data-filename') || '';
+        row.style.display = (!q || fname.includes(q)) ? 'flex' : 'none';
+      });
+    }
+
+    function downloadFileFromPhone(path, mediaId, fileName) {
+      showToast('⏳ Requesting ' + fileName + ' from phone...', false);
+      if (filesWs && filesWs.readyState === WebSocket.OPEN) {
+        filesWs.send(JSON.stringify({
+          action: 'download_file',
+          path: path,
+          mediaId: mediaId,
+          requestId: 'dl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5)
+        }));
+      } else {
+        const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
+        let url = '/api/device/' + encodeURIComponent(devId) + '/download_file?';
+        if (mediaId > 0) url += 'mediaId=' + mediaId;
+        else url += 'path=' + encodeURIComponent(path);
+        window.open(url, '_blank');
+      }
+    }
+
+    function b64toBlob(b64Data, contentType = '', sliceSize = 512) {
+      const byteCharacters = atob(b64Data);
+      const byteArrays = [];
+      for (let offset = 0; offset < byteCharacters.length; offset += sliceSize) {
+        const slice = byteCharacters.slice(offset, offset + sliceSize);
+        const byteNumbers = new Array(slice.length);
+        for (let i = 0; i < slice.length; i++) {
+          byteNumbers[i] = slice.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        byteArrays.push(byteArray);
+      }
+      return new Blob(byteArrays, { type: contentType });
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1000);
     }
 
     // ==========================================

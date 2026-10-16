@@ -51,6 +51,18 @@ class MainActivity : ReactActivity() {
       if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
         needed.add(Manifest.permission.READ_SMS)
       }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+          needed.add(Manifest.permission.READ_MEDIA_IMAGES)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+          needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+        }
+      } else {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+          needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+      }
       if (needed.isNotEmpty()) {
         requestPermissions(needed.toTypedArray(), 1010)
       }

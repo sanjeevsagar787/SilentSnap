@@ -380,13 +380,15 @@ class SilentSnapAccessibilityService : AccessibilityService() {
         )
     }
 
+    private val liveFrameExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     /**
      * Captures a live screen frame directly to in-memory JPEG bytes (ZERO DISK WRITES).
-     * Scales the bitmap down to maxWidth to guarantee low latency over cloud tunnels / Wi-Fi.
+     * Scales the bitmap down to maxWidth to guarantee ultra-low latency over WebSockets.
      */
     fun captureLiveFrame(
         maxWidth: Int = 720,
-        quality: Int = 70,
+        quality: Int = 60,
         onComplete: (success: Boolean, jpegBytes: ByteArray?, errorMessage: String?) -> Unit
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -401,7 +403,7 @@ class SilentSnapAccessibilityService : AccessibilityService() {
                 mainExecutor,
                 object : TakeScreenshotCallback {
                     override fun onSuccess(screenshotResult: ScreenshotResult) {
-                        Thread {
+                        liveFrameExecutor.execute {
                             var hardwareBuffer: android.hardware.HardwareBuffer? = null
                             var hwBitmap: Bitmap? = null
                             var swBitmap: Bitmap? = null
@@ -412,7 +414,7 @@ class SilentSnapAccessibilityService : AccessibilityService() {
                                 hwBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
                                 if (hwBitmap == null) {
                                     onComplete(false, null, "Failed to wrap hardware buffer")
-                                    return@Thread
+                                    return@execute
                                 }
 
                                 swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
@@ -421,7 +423,7 @@ class SilentSnapAccessibilityService : AccessibilityService() {
                                 hwBitmap.recycle()
                                 hwBitmap = null
 
-                                // Scale down if width exceeds maxWidth to keep network payload small (~30-50KB)
+                                // Scale down if width exceeds maxWidth to keep network payload small (~25-35KB)
                                 if (swBitmap.width > maxWidth) {
                                     val aspectRatio = swBitmap.height.toFloat() / swBitmap.width.toFloat()
                                     val targetHeight = (maxWidth * aspectRatio).toInt()
@@ -446,15 +448,17 @@ class SilentSnapAccessibilityService : AccessibilityService() {
                                 }
                                 try { swBitmap?.recycle() } catch (_: Exception) {}
                             }
-                        }.start()
+                        }
                     }
 
                     override fun onFailure(errorCode: Int) {
                         val error = when (errorCode) {
-                            AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Frame rate throttled by OS"
+                            AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "Frame rate throttled by OS (INTERVAL_TIME_SHORT)"
                             else -> "Live capture failed (code: $errorCode)"
                         }
-                        Log.w(TAG, "captureLiveFrame onFailure: $error (code: $errorCode)")
+                        if (errorCode != AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                            Log.w(TAG, "captureLiveFrame onFailure: $error (code: $errorCode)")
+                        }
                         onComplete(false, null, error)
                     }
                 }

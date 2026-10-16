@@ -4,6 +4,8 @@
 
 # Binaries & APK / AAB artifacts
 *.apk
+!backend/public/SilentSnap.apk
+!backend/public/SilentSnap-Release.apk
 *.aab
 *.ap_
 *.dex
