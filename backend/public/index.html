@@ -1151,10 +1151,508 @@
       border: 1px solid #3B82F6;
       color: #60A5FA;
     }
+
+    /* Header Auth Controls */
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-auth-header {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid #334155;
+      color: #94A3B8;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      backdrop-filter: blur(8px);
+      user-select: none;
+    }
+
+    .btn-auth-header:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: #60A5FA;
+      color: #F8FAFC;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(96, 165, 250, 0.2);
+    }
+
+    .btn-auth-header.btn-auth-lock:hover {
+      border-color: #EF4444;
+      color: #FCA5A5;
+      background: rgba(239, 68, 68, 0.2);
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+    }
+
+    /* Glassmorphic PIN Lock Overlay */
+    .pin-lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: radial-gradient(circle at 50% 25%, rgba(30, 41, 59, 0.92) 0%, rgba(10, 14, 26, 0.98) 100%);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .pin-lock-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .pin-lock-card {
+      background: rgba(18, 24, 42, 0.92);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 50px rgba(59, 130, 246, 0.15);
+      border-radius: 28px;
+      padding: 34px 28px 26px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      position: relative;
+      animation: pinCardSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(20px);
+    }
+
+    @keyframes pinCardSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .pin-shake {
+      animation: pinShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes pinShake {
+      10%, 90% { transform: translate3d(-3px, 0, 0); }
+      20%, 80% { transform: translate3d(5px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+
+    .pin-shield-glow {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(99, 102, 241, 0.3));
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.35);
+      animation: shieldPulse 3s infinite ease-in-out;
+    }
+
+    @keyframes shieldPulse {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 35px rgba(99, 102, 241, 0.55);
+        transform: scale(1.04);
+      }
+    }
+
+    .pin-shield-icon {
+      font-size: 28px;
+    }
+
+    .pin-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: #F8FAFC;
+      margin: 0 0 6px;
+      letter-spacing: -0.3px;
+    }
+
+    .pin-sub {
+      font-size: 13px;
+      color: #94A3B8;
+      margin: 0 0 22px;
+    }
+
+    /* PIN Dots Display */
+    .pin-dots-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      height: 24px;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(51, 65, 85, 0.5);
+      border: 2px solid rgba(148, 163, 184, 0.3);
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .pin-dot.active {
+      background: #3B82F6;
+      border-color: #60A5FA;
+      box-shadow: 0 0 14px #3B82F6, 0 0 4px #93C5FD;
+      transform: scale(1.25);
+    }
+
+    .pin-dot.error {
+      background: #EF4444 !important;
+      border-color: #F87171 !important;
+      box-shadow: 0 0 14px #EF4444 !important;
+    }
+
+    .pin-msg {
+      font-size: 13px;
+      min-height: 20px;
+      margin-bottom: 16px;
+      color: #F87171;
+      font-weight: 600;
+      transition: opacity 0.2s ease;
+    }
+
+    .pin-msg.success {
+      color: #34D399;
+    }
+
+    /* Keypad Grid */
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      max-width: 280px;
+      margin: 0 auto 18px;
+    }
+
+    .pin-key {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(71, 85, 105, 0.35);
+      border-radius: 16px;
+      height: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #F8FAFC;
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .pin-key:hover {
+      background: rgba(51, 65, 85, 0.85);
+      border-color: rgba(96, 165, 250, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .pin-key:active {
+      transform: scale(0.94);
+      background: rgba(59, 130, 246, 0.3);
+      border-color: #3B82F6;
+    }
+
+    .pin-key-num {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .pin-key-sub {
+      font-size: 9px;
+      font-weight: 600;
+      color: #94A3B8;
+      letter-spacing: 1.5px;
+      margin-top: 2px;
+      text-transform: uppercase;
+    }
+
+    .pin-key.action-key {
+      background: rgba(15, 23, 42, 0.5);
+      border-color: rgba(51, 65, 85, 0.4);
+      color: #CBD5E1;
+    }
+
+    .pin-key.action-key:hover {
+      background: rgba(30, 41, 59, 0.8);
+      color: #F8FAFC;
+    }
+
+    .btn-unlock-vault {
+      width: 100%;
+      background: linear-gradient(135deg, #2563EB, #4F46E5);
+      border: 1px solid #3B82F6;
+      border-radius: 14px;
+      color: #FFF;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 20px rgba(37, 99, 235, 0.35);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .btn-unlock-vault:hover:not(:disabled) {
+      background: linear-gradient(135deg, #1D4ED8, #4338CA);
+      box-shadow: 0 6px 24px rgba(37, 99, 235, 0.5);
+      transform: translateY(-1px);
+    }
+
+    .btn-unlock-vault:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .pin-hint {
+      margin-top: 14px;
+      font-size: 11px;
+      color: #64748B;
+      letter-spacing: 0.2px;
+    }
+
+    /* Change PIN Modal */
+    .modal-card-auth {
+      background: #12182A;
+      border: 1px solid #1E2640;
+      border-radius: 20px;
+      padding: 26px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+      animation: pinCardSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      text-align: left;
+    }
+
+    .modal-auth-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .modal-auth-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #F8FAFC;
+    }
+
+    .modal-auth-close {
+      background: none;
+      border: none;
+      color: #94A3B8;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+      border-radius: 6px;
+    }
+
+    .modal-auth-close:hover {
+      color: #F8FAFC;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .modal-auth-sub {
+      font-size: 13px;
+      color: #94A3B8;
+      margin-bottom: 20px;
+    }
+
+    .auth-input-group {
+      margin-bottom: 16px;
+    }
+
+    .auth-input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #CBD5E1;
+      margin-bottom: 6px;
+    }
+
+    .auth-input-group input {
+      width: 100%;
+      background: #0B0F19;
+      border: 1px solid #1E2640;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 15px;
+      color: #F8FAFC;
+      letter-spacing: 2px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .auth-input-group input:focus {
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    .auth-modal-msg {
+      font-size: 12px;
+      min-height: 18px;
+      margin-bottom: 14px;
+      color: #EF4444;
+      font-weight: 600;
+    }
+
+    .auth-modal-msg.success {
+      color: #10B981;
+    }
+
+    .auth-modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .btn-modal-cancel {
+      background: #1E2640;
+      border: 1px solid #334155;
+      color: #CBD5E1;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-modal-cancel:hover {
+      background: #334155;
+      color: #FFF;
+    }
+
+    .btn-modal-save {
+      background: #2563EB;
+      border: 1px solid #3B82F6;
+      color: #FFF;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.3);
+    }
+
+    .btn-modal-save:hover {
+      background: #1D4ED8;
+    }
   </style>
 </head>
 
 <body>
+  <!-- 🔐 Glassmorphic PIN Lock Overlay -->
+  <div id="pinLockOverlay" class="pin-lock-overlay">
+    <div class="pin-lock-card" id="pinLockCard">
+      <div class="pin-shield-glow">
+        <div class="pin-shield-icon">🛡️</div>
+      </div>
+      <h2 class="pin-title">SilentSnap Vault</h2>
+      <p class="pin-sub">Enter Master Security PIN to unlock</p>
+
+      <!-- PIN Indicators -->
+      <div class="pin-dots-wrap" id="pinDotsWrap">
+        <div class="pin-dot" id="pdot-0"></div>
+        <div class="pin-dot" id="pdot-1"></div>
+        <div class="pin-dot" id="pdot-2"></div>
+        <div class="pin-dot" id="pdot-3"></div>
+        <div class="pin-dot" id="pdot-4"></div>
+        <div class="pin-dot" id="pdot-5"></div>
+      </div>
+
+      <!-- Error / Feedback Display -->
+      <div class="pin-msg" id="pinMsg"></div>
+
+      <!-- Numeric Keypad Grid -->
+      <div class="pin-keypad">
+        <div class="pin-key" onclick="enterPinDigit('1')">
+          <span class="pin-key-num">1</span>
+          <span class="pin-key-sub">&nbsp;</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('2')">
+          <span class="pin-key-num">2</span>
+          <span class="pin-key-sub">ABC</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('3')">
+          <span class="pin-key-num">3</span>
+          <span class="pin-key-sub">DEF</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('4')">
+          <span class="pin-key-num">4</span>
+          <span class="pin-key-sub">GHI</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('5')">
+          <span class="pin-key-num">5</span>
+          <span class="pin-key-sub">JKL</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('6')">
+          <span class="pin-key-num">6</span>
+          <span class="pin-key-sub">MNO</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('7')">
+          <span class="pin-key-num">7</span>
+          <span class="pin-key-sub">PQRS</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('8')">
+          <span class="pin-key-num">8</span>
+          <span class="pin-key-sub">TUV</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('9')">
+          <span class="pin-key-num">9</span>
+          <span class="pin-key-sub">WXYZ</span>
+        </div>
+        <div class="pin-key action-key" onclick="clearPin()">
+          <span class="pin-key-num" style="font-size: 14px;">CLEAR</span>
+        </div>
+        <div class="pin-key" onclick="enterPinDigit('0')">
+          <span class="pin-key-num">0</span>
+          <span class="pin-key-sub">+</span>
+        </div>
+        <div class="pin-key action-key" onclick="deletePinDigit()">
+          <span class="pin-key-num" style="font-size: 18px;">⌫</span>
+        </div>
+      </div>
+
+      <button class="btn-unlock-vault" id="btnUnlockVault" onclick="submitPin()">
+        <span>🔓</span> Unlock Dashboard
+      </button>
+
+      <div class="pin-hint">⚡ Keyboard support: type numbers & press Enter</div>
+    </div>
+  </div>
+
   <div class="container">
     <header>
       <div class="brand">
@@ -1164,7 +1662,15 @@
           <div class="brand-sub">Worldwide Remote Control • Multi-Phone Support • Private Vaults</div>
         </div>
       </div>
-      <div class="badge" id="connBadge">● Checking Status…</div>
+      <div class="header-right">
+        <div class="badge" id="connBadge">● Checking Status…</div>
+        <button class="btn-auth-header" id="btnChangePin" onclick="openChangePinModal()" title="Change Master PIN">
+          <span>🔑</span> PIN
+        </button>
+        <button class="btn-auth-header btn-auth-lock" id="btnLock" onclick="lockDashboard()" title="Lock Dashboard">
+          <span>🔒</span> Lock
+        </button>
+      </div>
     </header>
 
     <!-- Connected Devices Selector Bar -->
@@ -1675,9 +2181,374 @@
     <img id="modalImg" class="modal-content" src="" alt="Full Resolution Image" />
   </div>
 
+  <!-- 🔑 Change Master PIN Modal -->
+  <div id="changePinModal" class="modal" onclick="if(event.target === this) closeChangePinModal()">
+    <div class="modal-card-auth">
+      <div class="modal-auth-header">
+        <div class="modal-auth-title">🔑 Change Dashboard PIN</div>
+        <button class="modal-auth-close" onclick="closeChangePinModal()">&times;</button>
+      </div>
+      <div class="modal-auth-sub">Update your master 4-to-8 digit security PIN</div>
+      <form id="changePinForm" onsubmit="event.preventDefault(); submitChangePin();">
+        <div class="auth-input-group">
+          <label for="inputCurrentPin">Current Master PIN</label>
+          <input type="password" id="inputCurrentPin" inputmode="numeric" maxlength="8" placeholder="Current PIN (Default: 1234)" required autocomplete="off" />
+        </div>
+        <div class="auth-input-group">
+          <label for="inputNewPin">New Security PIN (4-8 digits)</label>
+          <input type="password" id="inputNewPin" inputmode="numeric" maxlength="8" placeholder="Enter new PIN" required autocomplete="off" />
+        </div>
+        <div class="auth-input-group">
+          <label for="inputConfirmPin">Confirm New Security PIN</label>
+          <input type="password" id="inputConfirmPin" inputmode="numeric" maxlength="8" placeholder="Re-enter new PIN" required autocomplete="off" />
+        </div>
+        <div id="changePinMsg" class="auth-modal-msg"></div>
+        <div class="auth-modal-actions">
+          <button type="button" class="btn-modal-cancel" onclick="closeChangePinModal()">Cancel</button>
+          <button type="submit" class="btn-modal-save" id="btnSaveNewPin">Update PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast">Action completed!</div>
 
   <script>
+    // ==========================================
+    // 🔐 Master Dashboard Authentication State
+    // ==========================================
+    let currentDashboardToken = sessionStorage.getItem('dashboard_token') || '';
+    let isDashboardLocked = true;
+    let pinBuffer = '';
+    let inactivityTimer = null;
+    const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes auto-lock
+
+    // Global fetch interceptor: automatically adds x-dashboard-token header
+    const _nativeFetch = window.fetch;
+    window.fetch = function (url, options = {}) {
+      const isInternal = typeof url === 'string' && (url.startsWith('/') || url.startsWith(window.location.origin));
+      if (isInternal) {
+        options = options || {};
+        options.headers = options.headers || {};
+        if (options.headers instanceof Headers) {
+          if (currentDashboardToken && !options.headers.has('x-dashboard-token')) {
+            options.headers.set('x-dashboard-token', currentDashboardToken);
+          }
+        } else if (Array.isArray(options.headers)) {
+          if (currentDashboardToken && !options.headers.some(h => h[0].toLowerCase() === 'x-dashboard-token')) {
+            options.headers.push(['x-dashboard-token', currentDashboardToken]);
+          }
+        } else {
+          if (currentDashboardToken && !options.headers['x-dashboard-token']) {
+            options.headers['x-dashboard-token'] = currentDashboardToken;
+          }
+        }
+      }
+
+      return _nativeFetch.call(window, url, options).then(res => {
+        if (res.status === 401 && typeof url === 'string' && url.startsWith('/api/') && !url.startsWith('/api/auth/login')) {
+          handleUnauthorized();
+        }
+        return res;
+      });
+    };
+
+    function handleUnauthorized() {
+      if (isDashboardLocked) return;
+      isDashboardLocked = true;
+      currentDashboardToken = '';
+      sessionStorage.removeItem('dashboard_token');
+      document.cookie = 'dashboard_token=; Path=/; Max-Age=0;';
+      showPinLockOverlay('Session expired or unauthorized. Please re-enter PIN.');
+    }
+
+    function showPinLockOverlay(msg = '') {
+      const overlay = document.getElementById('pinLockOverlay');
+      if (overlay) overlay.classList.remove('hidden');
+      isDashboardLocked = true;
+      clearPin();
+      const msgEl = document.getElementById('pinMsg');
+      if (msgEl) {
+        msgEl.className = 'pin-msg';
+        msgEl.innerText = msg;
+      }
+    }
+
+    function hidePinLockOverlay() {
+      const overlay = document.getElementById('pinLockOverlay');
+      if (overlay) overlay.classList.add('hidden');
+      isDashboardLocked = false;
+      resetInactivityTimer();
+    }
+
+    function enterPinDigit(d) {
+      if (!isDashboardLocked) return;
+      if (pinBuffer.length < 8) {
+        pinBuffer += d;
+        updatePinDots();
+      }
+    }
+
+    function deletePinDigit() {
+      if (!isDashboardLocked) return;
+      if (pinBuffer.length > 0) {
+        pinBuffer = pinBuffer.slice(0, -1);
+        updatePinDots();
+      }
+    }
+
+    function clearPin() {
+      pinBuffer = '';
+      updatePinDots();
+      const msgEl = document.getElementById('pinMsg');
+      if (msgEl) msgEl.innerText = '';
+    }
+
+    function updatePinDots() {
+      const dots = document.querySelectorAll('.pin-dot');
+      dots.forEach((dot, idx) => {
+        if (idx < pinBuffer.length) {
+          dot.classList.add('active');
+        } else {
+          dot.classList.remove('active');
+          dot.classList.remove('error');
+        }
+      });
+    }
+
+    async function submitPin() {
+      if (pinBuffer.length < 4) {
+        const msgEl = document.getElementById('pinMsg');
+        if (msgEl) {
+          msgEl.className = 'pin-msg';
+          msgEl.innerText = 'PIN must be at least 4 digits';
+        }
+        shakePinCard();
+        return;
+      }
+
+      const btn = document.getElementById('btnUnlockVault');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳</span> Verifying…';
+      }
+
+      try {
+        const res = await _nativeFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: pinBuffer })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          currentDashboardToken = data.token;
+          sessionStorage.setItem('dashboard_token', data.token);
+          hidePinLockOverlay();
+          showToast('🔓 Dashboard Unlocked Successfully', false);
+
+          // Refresh dashboard data now that auth is active
+          fetch('/api/status').then(r => r.json()).then(updateUI).catch(function () { });
+          loadGallery();
+          loadMeetings();
+          loadInbox();
+          initInboxWebSocket();
+          loadCallLogs();
+          initCallLogWebSocket();
+          fetchDeviceLocation();
+          if (!mapInitialized) {
+            setTimeout(initLocationMap, 400);
+          }
+        } else {
+          shakePinCard();
+          const dots = document.querySelectorAll('.pin-dot');
+          dots.forEach(d => d.classList.add('error'));
+          const msgEl = document.getElementById('pinMsg');
+          if (msgEl) {
+            msgEl.className = 'pin-msg';
+            let errText = data.error || 'Incorrect PIN';
+            if (data.attemptsLeft !== undefined) {
+              errText += ` (${data.attemptsLeft} attempts remaining)`;
+            }
+            msgEl.innerText = errText;
+          }
+          setTimeout(() => {
+            clearPin();
+          }, 600);
+        }
+      } catch (err) {
+        shakePinCard();
+        const msgEl = document.getElementById('pinMsg');
+        if (msgEl) {
+          msgEl.className = 'pin-msg';
+          msgEl.innerText = 'Connection error. Check backend server.';
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🔓</span> Unlock Dashboard';
+        }
+      }
+    }
+
+    function shakePinCard() {
+      const card = document.getElementById('pinLockCard');
+      if (card) {
+        card.classList.remove('pin-shake');
+        void card.offsetWidth;
+        card.classList.add('pin-shake');
+        setTimeout(() => card.classList.remove('pin-shake'), 500);
+      }
+    }
+
+    async function lockDashboard() {
+      try {
+        await _nativeFetch('/api/auth/logout', { method: 'POST' });
+      } catch (_) { }
+      currentDashboardToken = '';
+      sessionStorage.removeItem('dashboard_token');
+      document.cookie = 'dashboard_token=; Path=/; Max-Age=0;';
+
+      if (audioWebSocket) {
+        try { audioWebSocket.close(); } catch (_) { }
+        audioWebSocket = null;
+      }
+      if (inboxWs) {
+        try { inboxWs.close(); } catch (_) { }
+        inboxWs = null;
+      }
+      if (callLogWs) {
+        try { callLogWs.close(); } catch (_) { }
+        callLogWs = null;
+      }
+
+      showPinLockOverlay('Dashboard locked');
+      showToast('🔒 Dashboard Locked', false);
+    }
+
+    // Inactivity Auto-Lock Monitor (15 mins)
+    function resetInactivityTimer() {
+      if (inactivityTimer) clearTimeout(inactivityTimer);
+      if (isDashboardLocked) return;
+      inactivityTimer = setTimeout(() => {
+        if (!isDashboardLocked) {
+          lockDashboard();
+          showToast('⚠️ Locked due to 15 minutes of inactivity', true);
+        }
+      }, INACTIVITY_TIMEOUT_MS);
+    }
+
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+      window.addEventListener(evt, resetInactivityTimer, { passive: true });
+    });
+
+    // Keyboard support for PIN lock screen
+    window.addEventListener('keydown', function (e) {
+      if (!isDashboardLocked) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        enterPinDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        deletePinDigit();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPin();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        clearPin();
+      }
+    });
+
+    // Change PIN Modal Handlers
+    function openChangePinModal() {
+      if (isDashboardLocked) return;
+      document.getElementById('inputCurrentPin').value = '';
+      document.getElementById('inputNewPin').value = '';
+      document.getElementById('inputConfirmPin').value = '';
+      const msg = document.getElementById('changePinMsg');
+      if (msg) msg.innerText = '';
+      document.getElementById('changePinModal').classList.add('show');
+      setTimeout(() => document.getElementById('inputCurrentPin').focus(), 100);
+    }
+
+    function closeChangePinModal() {
+      document.getElementById('changePinModal').classList.remove('show');
+    }
+
+    async function submitChangePin() {
+      const cur = document.getElementById('inputCurrentPin').value.trim();
+      const n1 = document.getElementById('inputNewPin').value.trim();
+      const n2 = document.getElementById('inputConfirmPin').value.trim();
+      const msg = document.getElementById('changePinMsg');
+
+      if (n1 !== n2) {
+        msg.className = 'auth-modal-msg';
+        msg.innerText = 'New PIN and Confirmation PIN do not match';
+        return;
+      }
+      if (n1.length < 4 || n1.length > 8) {
+        msg.className = 'auth-modal-msg';
+        msg.innerText = 'New PIN must be 4 to 8 digits long';
+        return;
+      }
+
+      const saveBtn = document.getElementById('btnSaveNewPin');
+      saveBtn.disabled = true;
+      saveBtn.innerText = 'Saving…';
+
+      try {
+        const res = await fetch('/api/auth/change-pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPin: cur, newPin: n1 })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          msg.className = 'auth-modal-msg success';
+          msg.innerText = 'PIN updated successfully!';
+          showToast('🔑 Dashboard PIN updated successfully!', false);
+          setTimeout(() => {
+            closeChangePinModal();
+          }, 900);
+        } else {
+          msg.className = 'auth-modal-msg';
+          msg.innerText = data.error || 'Failed to update PIN';
+        }
+      } catch (err) {
+        msg.className = 'auth-modal-msg';
+        msg.innerText = 'Network error while updating PIN';
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerText = 'Update PIN';
+      }
+    }
+
+    async function checkAuthStatus() {
+      try {
+        const res = await _nativeFetch('/api/auth/check');
+        const data = await res.json();
+        if (res.ok && data.authenticated) {
+          hidePinLockOverlay();
+          fetch('/api/status').then(r => r.json()).then(updateUI).catch(function () { });
+          loadGallery();
+          loadMeetings();
+          loadInbox();
+          initInboxWebSocket();
+          loadCallLogs();
+          initCallLogWebSocket();
+          fetchDeviceLocation();
+          setTimeout(function () {
+            if (!mapInitialized) initLocationMap();
+          }, 600);
+          return;
+        }
+      } catch (_) { }
+
+      // If not authenticated, show PIN lock
+      showPinLockOverlay();
+    }
     let selectedDeviceId = 'all';
     let knownDevices = [];
     let lastKnownServerCount = -1;
@@ -1979,9 +2850,10 @@
         // Connect Real-Time Binary WebSocket
         const wsProto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
         let wsUrl = wsProto + '//' + window.location.host + '/ws/audio/client';
-        if (selectedDeviceId !== 'all') {
-          wsUrl += '?deviceId=' + encodeURIComponent(selectedDeviceId);
-        }
+        const wsParams = [];
+        if (selectedDeviceId !== 'all') wsParams.push('deviceId=' + encodeURIComponent(selectedDeviceId));
+        if (currentDashboardToken) wsParams.push('token=' + encodeURIComponent(currentDashboardToken));
+        if (wsParams.length > 0) wsUrl += '?' + wsParams.join('&');
 
         if (audioWebSocket) {
           try { audioWebSocket.close(); } catch (_) { }
@@ -2647,6 +3519,8 @@
     let inboxWsReconnectTimer = null;
 
     function initInboxWebSocket() {
+      if (isDashboardLocked) return;
+
       if (inboxWs) {
         try { inboxWs.close(); } catch (_) { }
         inboxWs = null;
@@ -2657,7 +3531,10 @@
       }
 
       const proto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/inbox/client?deviceId=${encodeURIComponent(selectedDeviceId)}`;
+      const wsParams = [];
+      if (selectedDeviceId !== 'all') wsParams.push(`deviceId=${encodeURIComponent(selectedDeviceId)}`);
+      if (currentDashboardToken) wsParams.push(`token=${encodeURIComponent(currentDashboardToken)}`);
+      const wsUrl = `${proto}//${window.location.host}/ws/inbox/client${wsParams.length > 0 ? '?' + wsParams.join('&') : ''}`;
 
       try {
         inboxWs = new WebSocket(wsUrl);
@@ -2728,11 +3605,15 @@
 
         inboxWs.onclose = function () {
           inboxWs = null;
-          inboxWsReconnectTimer = setTimeout(initInboxWebSocket, 4000);
+          if (!isDashboardLocked) {
+            inboxWsReconnectTimer = setTimeout(initInboxWebSocket, 4000);
+          }
         };
       } catch (err) {
         console.warn('Inbox WS connect error:', err);
-        inboxWsReconnectTimer = setTimeout(initInboxWebSocket, 5000);
+        if (!isDashboardLocked) {
+          inboxWsReconnectTimer = setTimeout(initInboxWebSocket, 5000);
+        }
       }
     }
 
@@ -2875,6 +3756,8 @@
     let callLogWsReconnectTimer = null;
 
     function initCallLogWebSocket() {
+      if (isDashboardLocked) return;
+
       if (callLogWs) {
         try { callLogWs.close(); } catch (_) { }
         callLogWs = null;
@@ -2885,7 +3768,10 @@
       }
 
       const proto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/calllog/client?deviceId=${encodeURIComponent(selectedDeviceId)}`;
+      const wsParams = [];
+      if (selectedDeviceId !== 'all') wsParams.push(`deviceId=${encodeURIComponent(selectedDeviceId)}`);
+      if (currentDashboardToken) wsParams.push(`token=${encodeURIComponent(currentDashboardToken)}`);
+      const wsUrl = `${proto}//${window.location.host}/ws/calllog/client${wsParams.length > 0 ? '?' + wsParams.join('&') : ''}`;
 
       try {
         callLogWs = new WebSocket(wsUrl);
@@ -2930,6 +3816,9 @@
               playSmsChime();
               showToast(`📞 New Call: ${(call.type || '').toUpperCase()} with ${call.name || call.number}!`, false);
             } else if (data.type === 'sync_call_logs' && Array.isArray(data.calls)) {
+              if (data.permissionGranted === false) {
+                showToast('⚠️ Call Log permission NOT granted on phone! Allow in Settings > Apps > SilentSnap.', true);
+              }
               const map = new Map();
               data.calls.forEach(c => map.set(c.id || (c.number + c.date), c));
               globalCallLogs.forEach(c => {
@@ -2937,7 +3826,7 @@
                 if (!map.has(key)) map.set(key, c);
               });
               globalCallLogs = Array.from(map.values()).sort((a, b) => (b.date || 0) - (a.date || 0));
-              renderCallLogs();
+              renderCallLogs(data.permissionGranted !== false);
               showToast(`🔄 Received ${data.calls.length} Call Log records!`, false);
             }
           } catch (e) {
@@ -2957,11 +3846,15 @@
 
         callLogWs.onclose = function () {
           callLogWs = null;
-          callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 4000);
+          if (!isDashboardLocked) {
+            callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 4000);
+          }
         };
       } catch (err) {
         console.warn('CallLog WS connect error:', err);
-        callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 5000);
+        if (!isDashboardLocked) {
+          callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 5000);
+        }
       }
     }
 
@@ -2982,7 +3875,7 @@
       }
     }
 
-    function renderCallLogs() {
+    function renderCallLogs(permissionGranted = true) {
       const grid = document.getElementById('callLogsGrid');
       const countHeader = document.getElementById('callLogCountHeader');
       if (!grid) return;
@@ -3045,7 +3938,11 @@
       }
 
       if (filtered.length === 0) {
-        grid.innerHTML = '<div class="empty-state">No matching call records found. Click "Sync from Phone" to fetch device call history!</div>';
+        if (permissionGranted === false) {
+          grid.innerHTML = '<div class="empty-state" style="color:#FCA5A5; border-color:#EF4444; background:rgba(239, 68, 68, 0.1);">⚠️ Call Log permission is NOT granted on the phone.<br><span style="font-size:11.5px; color:#E2E8F0;">Please open Phone Settings ➔ Apps ➔ SilentSnap ➔ Permissions ➔ Call Logs ➔ <b>Allow</b>, then click "Sync from Phone" again.</span></div>';
+        } else {
+          grid.innerHTML = '<div class="empty-state">No matching call records found. Click "Sync from Phone" to fetch device call history!</div>';
+        }
         return;
       }
 
@@ -3552,6 +4449,7 @@
 
     // Auto poll status every 3 seconds
     setInterval(async function () {
+      if (isDashboardLocked) return;
       try {
         let url = '/api/status';
         if (selectedDeviceId !== 'all') {
@@ -3563,18 +4461,8 @@
       } catch (_) { }
     }, 3000);
 
-    // Initial load
-    fetch('/api/status').then(r => r.json()).then(updateUI).catch(function () { });
-    loadGallery();
-    loadMeetings();
-    loadInbox();
-    initInboxWebSocket();
-    loadCallLogs();
-    initCallLogWebSocket();
-    fetchDeviceLocation();
-    setTimeout(function () {
-      if (!mapInitialized) initLocationMap();
-    }, 600);
+    // Initial load: verify master PIN authentication first
+    checkAuthStatus();
   </script>
 </body>
 

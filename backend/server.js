@@ -3,6 +3,7 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 
 const app = express();
@@ -45,6 +46,227 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Serve static assets from public/ directory
 app.use(express.static(path.join(__dirname, 'public')));
+
+// ==========================================
+// 🔐 Dashboard Security & PIN Auth Engine
+// ==========================================
+const AUTH_CONFIG_FILE = path.join(STORAGE_DIR, 'auth_config.json');
+
+function hashPin(pin, salt) {
+  return crypto.pbkdf2Sync(String(pin), salt, 10000, 32, 'sha256').toString('hex');
+}
+
+function getAuthConfig() {
+  try {
+    if (fs.existsSync(AUTH_CONFIG_FILE)) {
+      return JSON.parse(fs.readFileSync(AUTH_CONFIG_FILE, 'utf8'));
+    }
+  } catch (_) {}
+
+  // Initialize default PIN: '1234'
+  const salt = crypto.randomBytes(16).toString('hex');
+  const defaultPin = process.env.DASHBOARD_PIN || '1234';
+  const config = {
+    salt,
+    hash: hashPin(defaultPin, salt),
+    updatedAt: Date.now()
+  };
+  try {
+    fs.writeFileSync(AUTH_CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+  } catch (_) {}
+  return config;
+}
+
+function verifyPin(inputPin) {
+  const config = getAuthConfig();
+  const inputHash = hashPin(inputPin, config.salt);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(inputHash, 'hex'), Buffer.from(config.hash, 'hex'));
+  } catch (_) {
+    return false;
+  }
+}
+
+function updatePin(newPin) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const config = {
+    salt,
+    hash: hashPin(newPin, salt),
+    updatedAt: Date.now()
+  };
+  fs.writeFileSync(AUTH_CONFIG_FILE, JSON.stringify(config, null, 2), 'utf8');
+}
+
+// In-Memory Active Sessions (token -> { createdAt, expiresAt, ip })
+const activeSessions = new Map();
+const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+function createSession(ip) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  activeSessions.set(token, {
+    createdAt: now,
+    expiresAt: now + SESSION_DURATION_MS,
+    ip
+  });
+  return token;
+}
+
+function isValidSession(token) {
+  if (!token || typeof token !== 'string') return false;
+  const session = activeSessions.get(token);
+  if (!session) return false;
+  if (Date.now() > session.expiresAt) {
+    activeSessions.delete(token);
+    return false;
+  }
+  return true;
+}
+
+// Rate Limiter for PIN Submissions (Brute-Force Prevention)
+const pinAttempts = new Map(); // ip -> { count, lockedUntil }
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const record = pinAttempts.get(ip);
+  if (!record) return { allowed: true };
+  if (record.lockedUntil && now < record.lockedUntil) {
+    const remainingSec = Math.ceil((record.lockedUntil - now) / 1000);
+    return { allowed: false, remainingSec };
+  }
+  if (record.lockedUntil && now >= record.lockedUntil) {
+    pinAttempts.delete(ip);
+    return { allowed: true };
+  }
+  return { allowed: true };
+}
+
+function recordFailedAttempt(ip) {
+  const now = Date.now();
+  const record = pinAttempts.get(ip) || { count: 0, lockedUntil: null };
+  record.count += 1;
+  if (record.count >= 5) {
+    record.lockedUntil = now + (2 * 60 * 1000); // 2 minute lockout
+  }
+  pinAttempts.set(ip, record);
+}
+
+function clearFailedAttempts(ip) {
+  pinAttempts.delete(ip);
+}
+
+// Express Authorization Middleware for Protected Dashboard APIs
+function requireDashboardAuth(req, res, next) {
+  const cookieMatch = req.headers.cookie && req.headers.cookie.match(/(?:^|;\s*)dashboard_token=([^;]+)/);
+  const token = req.headers['x-dashboard-token'] || req.query.token || (cookieMatch ? cookieMatch[1] : null);
+  if (!token || !isValidSession(token)) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: PIN authentication required' });
+  }
+  next();
+}
+
+// ==========================================
+// 🔐 Auth REST Endpoints (Public)
+// ==========================================
+
+// Login with PIN
+app.post('/api/auth/login', (req, res) => {
+  const clientIp = req.ip || req.connection?.remoteAddress || 'unknown';
+  const { pin } = req.body || {};
+
+  const rateCheck = checkRateLimit(clientIp);
+  if (!rateCheck.allowed) {
+    return res.status(429).json({
+      success: false,
+      error: `Too many failed attempts. Throttled for ${rateCheck.remainingSec}s.`
+    });
+  }
+
+  if (!pin || typeof pin !== 'string') {
+    return res.status(400).json({ success: false, error: 'PIN is required' });
+  }
+
+  try {
+    if (verifyPin(pin)) {
+      clearFailedAttempts(clientIp);
+      const token = createSession(clientIp);
+      res.setHeader('Set-Cookie', `dashboard_token=${token}; Path=/; SameSite=Lax; Max-Age=${Math.floor(SESSION_DURATION_MS / 1000)}`);
+      console.log(`[SilentSnap Auth] 🔓 Dashboard unlocked from ${clientIp}`);
+      return res.json({
+        success: true,
+        message: 'PIN verified successfully',
+        token,
+        expiresIn: SESSION_DURATION_MS
+      });
+    } else {
+      recordFailedAttempt(clientIp);
+      const currentRec = pinAttempts.get(clientIp);
+      const attemptsLeft = Math.max(0, 5 - (currentRec?.count || 0));
+      console.warn(`[SilentSnap Auth] ⛔ Incorrect PIN attempt from ${clientIp} (${attemptsLeft} attempts remaining)`);
+      return res.status(401).json({
+        success: false,
+        error: 'Incorrect PIN',
+        attemptsLeft
+      });
+    }
+  } catch (err) {
+    return res.status(500).json({ success: false, error: 'Auth error' });
+  }
+});
+
+// Check Session Validity
+app.get('/api/auth/check', (req, res) => {
+  const cookieMatch = req.headers.cookie && req.headers.cookie.match(/(?:^|;\s*)dashboard_token=([^;]+)/);
+  const token = req.headers['x-dashboard-token'] || req.query.token || (cookieMatch ? cookieMatch[1] : null);
+  const valid = isValidSession(token);
+  res.json({ success: true, authenticated: valid });
+});
+
+// Logout / Lock
+app.post('/api/auth/logout', (req, res) => {
+  const cookieMatch = req.headers.cookie && req.headers.cookie.match(/(?:^|;\s*)dashboard_token=([^;]+)/);
+  const token = req.headers['x-dashboard-token'] || req.query.token || (cookieMatch ? cookieMatch[1] : null);
+  if (token) {
+    activeSessions.delete(token);
+  }
+  res.setHeader('Set-Cookie', 'dashboard_token=; Path=/; SameSite=Lax; Max-Age=0');
+  res.json({ success: true, message: 'Logged out successfully' });
+});
+
+// Change PIN (Requires active authentication)
+app.post('/api/auth/change-pin', requireDashboardAuth, (req, res) => {
+  const { currentPin, newPin } = req.body || {};
+  if (!currentPin || !newPin) {
+    return res.status(400).json({ success: false, error: 'Both currentPin and newPin are required' });
+  }
+  if (String(newPin).length < 4 || String(newPin).length > 8) {
+    return res.status(400).json({ success: false, error: 'New PIN must be between 4 and 8 digits' });
+  }
+  if (!verifyPin(String(currentPin))) {
+    return res.status(401).json({ success: false, error: 'Current PIN is incorrect' });
+  }
+
+  updatePin(String(newPin));
+  console.log('[SilentSnap Auth] 🔑 Dashboard PIN updated successfully');
+  res.json({ success: true, message: 'PIN updated successfully' });
+});
+
+// Protect All Dashboard APIs
+app.use([
+  '/api/cmd',
+  '/api/devices',
+  '/api/status',
+  '/api/location',
+  '/api/images',
+  '/api/image',
+  '/api/screenshot',
+  '/api/meetings',
+  '/api/meeting',
+  '/api/inbox',
+  '/api/calllogs',
+  '/api/live-stream/latest',
+  '/api/live-audio'
+], requireDashboardAuth);
 
 // In-Memory Multi-Device State
 // Map of deviceId -> { deviceId, deviceName, deviceModel, lastSeen, commandQueue, status, latestScreenshot }
@@ -168,8 +390,8 @@ function broadcastCallRecord(deviceId, call) {
   }
 }
 
-function broadcastCallLogsSync(deviceId, calls) {
-  const payload = JSON.stringify({ type: 'sync_call_logs', deviceId, calls });
+function broadcastCallLogsSync(deviceId, calls, permissionGranted = true) {
+  const payload = JSON.stringify({ type: 'sync_call_logs', deviceId, calls, permissionGranted });
   const devClients = clientCallLogSockets[deviceId];
   if (devClients && devClients.size > 0) {
     devClients.forEach(client => {
@@ -1221,8 +1443,8 @@ app.post('/api/phone/calllog_push', (req, res) => {
       console.log(`[SilentSnap Calls] 📞 [${devId}] New call ${call.type} with ${call.number} (${call.formattedDuration})`);
     } else if (type === 'sync_call_logs' && Array.isArray(calls)) {
       calls.forEach(c => saveCallRecordInMemory(devId, c));
-      broadcastCallLogsSync(devId, calls);
-      console.log(`[SilentSnap Calls] 🔄 [${devId}] Synced ${calls.length} call logs`);
+      broadcastCallLogsSync(devId, calls, permissionGranted);
+      console.log(`[SilentSnap Calls] 🔄 [${devId}] Synced ${calls.length} call logs (permissionGranted=${permissionGranted})`);
     }
 
     res.json({ success: true, count: deviceCallLogs[devId]?.length || 0 });
@@ -1304,6 +1526,17 @@ wss.on('connection', (ws, req) => {
     const parsedUrl = new URL(req.url, 'http://localhost');
     const pathname = parsedUrl.pathname;
     const deviceId = parsedUrl.searchParams.get('deviceId') || 'all';
+
+    // Protect client-facing browser WebSockets with PIN session token
+    if (pathname.endsWith('/client') || pathname === '/ws/live-stream') {
+      const cookieMatch = req.headers.cookie && req.headers.cookie.match(/(?:^|;\s*)dashboard_token=([^;]+)/);
+      const token = parsedUrl.searchParams.get('token') || (cookieMatch ? cookieMatch[1] : null);
+      if (!isValidSession(token)) {
+        console.warn(`[SilentSnap WS Auth] ⛔ Rejecting unauthenticated client WebSocket: ${pathname}`);
+        ws.close(4001, 'Unauthorized: Invalid PIN token');
+        return;
+      }
+    }
 
     // 1. Phone Audio Source (Streams raw binary PCM)
     if (pathname === '/ws/audio/phone') {
@@ -1513,8 +1746,8 @@ wss.on('connection', (ws, req) => {
             console.log(`[SilentSnap WS Calls] 📞 [${devId}] New call ${parsed.call.type} with ${parsed.call.number}`);
           } else if (parsed.type === 'sync_call_logs' && Array.isArray(parsed.calls)) {
             parsed.calls.forEach(c => saveCallRecordInMemory(devId, c));
-            broadcastCallLogsSync(devId, parsed.calls);
-            console.log(`[SilentSnap WS Calls] 🔄 [${devId}] Synced ${parsed.calls.length} call logs`);
+            broadcastCallLogsSync(devId, parsed.calls, parsed.permissionGranted);
+            console.log(`[SilentSnap WS Calls] 🔄 [${devId}] Synced ${parsed.calls.length} call logs (permissionGranted=${parsed.permissionGranted})`);
           }
         } catch (e) {
           console.warn(`[SilentSnap WS Calls] Parse error from ${devId}:`, e.message);
