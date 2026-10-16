@@ -50,7 +50,7 @@
         </intent-filter>
       </activity>
 
-      <!-- Toggleable launcher icon alias (disabling this hides the app from launcher & drawer) -->
+      <!-- Default Launcher Icon Alias (SilentSnap) -->
       <activity-alias
         android:name=".MainActivityAlias"
         android:targetActivity=".MainActivity"
@@ -65,12 +65,43 @@
         </intent-filter>
       </activity-alias>
 
+      <!-- Disguise 1: Calculator 🔢 -->
+      <activity-alias
+        android:name=".CalculatorAlias"
+        android:targetActivity=".MainActivity"
+        android:label="Calculator"
+        android:icon="@mipmap/ic_calculator"
+        android:roundIcon="@mipmap/ic_calculator_round"
+        android:enabled="false"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
+
+      <!-- Disguise 2: Notes 📝 -->
+      <activity-alias
+        android:name=".NotesAlias"
+        android:targetActivity=".MainActivity"
+        android:label="Notes"
+        android:icon="@mipmap/ic_notes"
+        android:roundIcon="@mipmap/ic_notes_round"
+        android:enabled="false"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+      </activity-alias>
+
       <!-- Secret dialer code receiver (*#*#7627#*#* / *#*#SNAP#*#*) to launch when icon is hidden -->
       <receiver
         android:name=".SecretCodeReceiver"
         android:exported="true">
         <intent-filter>
             <action android:name="android.provider.Telephony.SECRET_CODE" />
+            <action android:name="android.telephony.action.SECRET_CODE" />
             <data android:scheme="android_secret_code" android:host="7627" />
         </intent-filter>
       </receiver>

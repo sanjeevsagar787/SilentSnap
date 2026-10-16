@@ -2000,6 +2000,13 @@
         <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
         <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
         <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
+        <!-- 🎭 Remote App Disguise Mode Control -->
+        <div style="display:inline-flex; align-items:center; background:#111827; border:1px solid #374151; border-radius:8px; padding:3px 6px; gap:4px;">
+          <span style="font-size:11.5px; color:#9CA3AF; font-weight:700;">🎭 Disguise Phone:</span>
+          <button class="comms-btn-action" onclick="sendCmd('disguise_calculator')" title="Disguise as Calculator" style="padding:4px 8px; font-size:11px;">🔢 Calc</button>
+          <button class="comms-btn-action" onclick="sendCmd('disguise_notes')" title="Disguise as Notes" style="padding:4px 8px; font-size:11px;">📝 Notes</button>
+          <button class="comms-btn-action" onclick="sendCmd('disguise_default')" title="Restore Default SilentSnap" style="padding:4px 8px; font-size:11px; background:#1E293B;">📸 Default</button>
+        </div>
         <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
           <button
             style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥

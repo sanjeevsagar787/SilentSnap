@@ -332,18 +332,69 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
         }
     }
 
+    companion object {
+        fun applyDisguise(context: Context, mode: String): String {
+            val pm = context.packageManager
+            val pkg = context.packageName
+
+            val mainAlias = ComponentName(pkg, "$pkg.MainActivityAlias")
+            val calcAlias = ComponentName(pkg, "$pkg.CalculatorAlias")
+            val notesAlias = ComponentName(pkg, "$pkg.NotesAlias")
+
+            val targetMode = mode.lowercase()
+
+            when (targetMode) {
+                "calculator" -> {
+                    // Enable Calculator FIRST to avoid headless state
+                    pm.setComponentEnabledSetting(calcAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(mainAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(notesAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                }
+                "notes" -> {
+                    // Enable Notes FIRST to avoid headless state
+                    pm.setComponentEnabledSetting(notesAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(mainAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(calcAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                }
+                "hidden" -> {
+                    // Disable all launcher aliases
+                    pm.setComponentEnabledSetting(mainAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(calcAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(notesAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                }
+                else -> { // "default" or "silentsnap"
+                    // Enable Default FIRST
+                    pm.setComponentEnabledSetting(mainAlias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(calcAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(notesAlias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                }
+            }
+
+            context.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("app_disguise_mode", targetMode)
+                .putBoolean("app_icon_hidden", targetMode == "hidden")
+                .apply()
+
+            return targetMode
+        }
+    }
+
     @ReactMethod
     fun isAppIconHidden(promise: Promise) {
         try {
-            // Check SharedPreferences first (survives app kill from flag=0 below)
             val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+            val disguiseMode = prefs.getString("app_disguise_mode", "default")
+            if (disguiseMode == "hidden") {
+                promise.resolve(true)
+                return
+            }
             if (prefs.contains("app_icon_hidden")) {
                 promise.resolve(prefs.getBoolean("app_icon_hidden", false))
                 return
             }
-            // Fallback: check component state directly
             val pm = reactApplicationContext.packageManager
-            val componentName = ComponentName(reactApplicationContext, "com.silentsnap.MainActivityAlias")
+            val componentName = ComponentName(reactApplicationContext.packageName, "${reactApplicationContext.packageName}.MainActivityAlias")
             val state = pm.getComponentEnabledSetting(componentName)
             promise.resolve(state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
         } catch (e: Exception) {
@@ -354,22 +405,32 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun setAppIconHidden(hidden: Boolean, promise: Promise) {
         try {
-            val pm = reactApplicationContext.packageManager
-            val componentName = ComponentName(reactApplicationContext, "com.silentsnap.MainActivityAlias")
-            val newState = if (hidden) {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            }
-
-            // Persist state in SharedPreferences (survives the process kill when hiding)
-            reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
-                .edit().putBoolean("app_icon_hidden", hidden).apply()
-
-            pm.setComponentEnabledSetting(componentName, newState, PackageManager.DONT_KILL_APP)
+            val targetMode = if (hidden) "hidden" else "default"
+            applyDisguise(reactApplicationContext, targetMode)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("SET_ICON_STATE_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun setAppDisguise(mode: String, promise: Promise) {
+        try {
+            val result = applyDisguise(reactApplicationContext, mode)
+            promise.resolve(result)
+        } catch (e: Exception) {
+            promise.reject("SET_DISGUISE_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun getAppDisguise(promise: Promise) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+            val mode = prefs.getString("app_disguise_mode", "default") ?: "default"
+            promise.resolve(mode)
+        } catch (e: Exception) {
+            promise.reject("GET_DISGUISE_ERROR", e.message, e)
         }
     }
 

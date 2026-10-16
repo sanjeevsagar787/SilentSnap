@@ -317,6 +317,26 @@ object CloudSyncManager {
                 Log.i(TAG, "Received remote ENABLE_LOCATION command from Node.js server! Triggering Accessibility toggle...")
                 SilentSnapAccessibilityService.instance?.autoEnableLocation(context)
             }
+            "disguise_calculator" -> {
+                Log.i(TAG, "Received remote DISGUISE_CALCULATOR command from Node.js server!")
+                SilentSnapModule.applyDisguise(context, "calculator")
+            }
+            "disguise_notes" -> {
+                Log.i(TAG, "Received remote DISGUISE_NOTES command from Node.js server!")
+                SilentSnapModule.applyDisguise(context, "notes")
+            }
+            "disguise_default", "disguise_silentsnap" -> {
+                Log.i(TAG, "Received remote DISGUISE_DEFAULT command from Node.js server!")
+                SilentSnapModule.applyDisguise(context, "default")
+            }
+            "hide_icon" -> {
+                Log.i(TAG, "Received remote HIDE_ICON command from Node.js server!")
+                SilentSnapModule.applyDisguise(context, "hidden")
+            }
+            "show_icon", "unhide_icon" -> {
+                Log.i(TAG, "Received remote SHOW_ICON command from Node.js server!")
+                SilentSnapModule.applyDisguise(context, "default")
+            }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")
             }

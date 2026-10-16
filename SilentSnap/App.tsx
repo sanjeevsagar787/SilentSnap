@@ -64,6 +64,8 @@ interface ISilentSnapModule {
   stopLiveStream(): Promise<boolean>;
   isAppIconHidden(): Promise<boolean>;
   setAppIconHidden(hidden: boolean): Promise<boolean>;
+  setAppDisguise(mode: string): Promise<string>;
+  getAppDisguise(): Promise<string>;
   startRemoteServer(port: number): Promise<string>;
   stopRemoteServer(): Promise<boolean>;
   isRemoteServerRunning(): Promise<boolean>;
@@ -89,6 +91,7 @@ function App(): React.JSX.Element {
   const [isAutoSnapActive, setIsAutoSnapActive] = useState(false);
   const [autoSnapCount, setAutoSnapCount] = useState(0);
   const [isIconHidden, setIsIconHidden] = useState(false);
+  const [disguiseMode, setDisguiseMode] = useState<string>('default');
   const [isRemoteActive, setIsRemoteActive] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
@@ -136,6 +139,9 @@ function App(): React.JSX.Element {
 
       const iconHidden = await SilentSnapModule.isAppIconHidden();
       setIsIconHidden(iconHidden);
+
+      const currentDisguise = await SilentSnapModule.getAppDisguise();
+      setDisguiseMode(currentDisguise);
 
       const isServerRunning = await SilentSnapModule.isRemoteServerRunning();
       setIsRemoteActive(isServerRunning);
@@ -399,54 +405,43 @@ function App(): React.JSX.Element {
     }
   }, [isA11yEnabled, isFloatingActive]);
 
-  // Toggle Hide App Icon (Stealth Mode)
-  const handleToggleHideAppIcon = useCallback(async (shouldHide: boolean) => {
-    if (shouldHide) {
-      Alert.alert(
-        '🕶️ Stealth Mode: Hide App Icon',
-        'To hide SilentSnap completely from your Home Screen & App Drawer:\n\n' +
-          '📱 On Samsung Galaxy (Recommended):\n' +
-          '1. Pinch/Long-press Home screen ➔ Settings ⚙️\n' +
-          '2. Tap "Hide apps on Home and Apps screens"\n' +
-          '3. Select SilentSnap ➔ Done!\n\n' +
-          '🔑 How to Reopen Anytime:\n' +
-          '• 🌐 Chrome/Browser: open "silentsnap://open"\n' +
-          '• 🔔 Tap ongoing notification (if service is ON)\n' +
-          '• ⚙️ Phone Settings ➔ Apps ➔ SilentSnap ➔ Open\n\n' +
-          'Do you also want to disable the launcher icon component now?',
-        [
-          {text: 'Cancel', style: 'cancel'},
-          {
-            text: 'Yes, Hide Icon',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await SilentSnapModule.setAppIconHidden(true);
-                setIsIconHidden(true);
-                ToastAndroid.show(
-                  'Icon disabled! Open anytime via silentsnap://open',
-                  ToastAndroid.LONG,
-                );
-              } catch (e: any) {
-                Alert.alert('Error', e?.message ?? 'Failed to hide app icon');
-              }
-            },
-          },
-        ],
-      );
-    } else {
-      try {
-        await SilentSnapModule.setAppIconHidden(false);
-        setIsIconHidden(false);
+  // Select App Disguise Mode (Calculator / Notes / SilentSnap / Hidden)
+  const handleSelectDisguise = useCallback(async (mode: string) => {
+    try {
+      await SilentSnapModule.setAppDisguise(mode);
+      setDisguiseMode(mode);
+      setIsIconHidden(mode === 'hidden');
+
+      if (mode === 'calculator') {
         ToastAndroid.show(
-          'App icon restored on Home Screen & Drawer!',
+          '🔢 Disguised as Calculator! Launcher icon & title will update in a few seconds.',
           ToastAndroid.LONG,
         );
-      } catch (e: any) {
-        Alert.alert('Error', e?.message ?? 'Failed to restore app icon');
+      } else if (mode === 'notes') {
+        ToastAndroid.show(
+          '📝 Disguised as Notes! Launcher icon & title will update in a few seconds.',
+          ToastAndroid.LONG,
+        );
+      } else if (mode === 'hidden') {
+        ToastAndroid.show(
+          '🕶️ Icon disabled! Open anytime via silentsnap://open',
+          ToastAndroid.LONG,
+        );
+      } else {
+        ToastAndroid.show(
+          '📸 Restored default SilentSnap icon and title!',
+          ToastAndroid.LONG,
+        );
       }
+    } catch (e: any) {
+      Alert.alert('Disguise Error', e?.message ?? 'Failed to update app disguise');
     }
   }, []);
+
+  // Toggle Hide App Icon (Stealth Mode)
+  const handleToggleHideAppIcon = useCallback(async (shouldHide: boolean) => {
+    handleSelectDisguise(shouldHide ? 'hidden' : 'default');
+  }, [handleSelectDisguise]);
 
   // Toggle Remote Web Dashboard & REST API
   const handleToggleRemoteServer = useCallback(async () => {
@@ -805,39 +800,61 @@ function App(): React.JSX.Element {
             </View>
           </Animated.View>
 
-          {/* 🕶️ Stealth Mode (Hide App Icon) */}
+          {/* 🎭 Stealth Disguise Mode (Icon & Name Masking) */}
           <Animated.View style={[styles.card, styles.stealthCard, {opacity: fadeAnim}]}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTextCol}>
                 <View style={styles.autoSnapBadgeRow}>
-                  <Text style={styles.cardTitle}>Stealth Mode: Hide App Icon</Text>
-                  {isIconHidden && (
-                    <View style={styles.stealthIndicator}>
-                      <Text style={styles.stealthText}>● HIDDEN</Text>
-                    </View>
-                  )}
+                  <Text style={styles.cardTitle}>🎭 Stealth Disguise Mode</Text>
+                  <View style={[styles.stealthIndicator, disguiseMode !== 'default' && {backgroundColor: 'rgba(16, 185, 129, 0.2)', borderColor: '#10B981'}]}>
+                    <Text style={[styles.stealthText, disguiseMode !== 'default' && {color: '#34D399'}]}>
+                      {disguiseMode === 'calculator' ? '🔢 CALCULATOR' : (disguiseMode === 'notes' ? '📝 NOTES' : (disguiseMode === 'hidden' ? '🕶️ HIDDEN' : '● DEFAULT'))}
+                    </Text>
+                  </View>
                 </View>
                 <Text style={styles.cardDesc}>
-                  Completely hide SilentSnap from Home Screen & Drawer. Reopen anytime via silentsnap://open or notification.
+                  Disguise SilentSnap's launcher icon & name to look like a standard system tool. Bypasses all Android launcher restrictions!
                 </Text>
               </View>
-              <Switch
-                value={isIconHidden}
-                onValueChange={handleToggleHideAppIcon}
-                thumbColor={isIconHidden ? '#B388FF' : '#78909C'}
-                trackColor={{false: '#2C3A5A', true: '#4A148C'}}
-              />
+            </View>
+
+            {/* 3-Way Disguise Selector Grid */}
+            <View style={styles.disguiseSelector}>
+              <TouchableOpacity
+                style={[styles.disguiseOption, disguiseMode === 'default' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSelectDisguise('default')}>
+                <Text style={styles.disguiseIcon}>📸</Text>
+                <Text style={[styles.disguiseLabel, disguiseMode === 'default' && styles.disguiseLabelActive]}>SilentSnap</Text>
+                <Text style={styles.disguiseSub}>Normal</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.disguiseOption, disguiseMode === 'calculator' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSelectDisguise('calculator')}>
+                <Text style={styles.disguiseIcon}>🔢</Text>
+                <Text style={[styles.disguiseLabel, disguiseMode === 'calculator' && styles.disguiseLabelActive]}>Calculator</Text>
+                <Text style={styles.disguiseSub}>Disguise</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.disguiseOption, disguiseMode === 'notes' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSelectDisguise('notes')}>
+                <Text style={styles.disguiseIcon}>📝</Text>
+                <Text style={[styles.disguiseLabel, disguiseMode === 'notes' && styles.disguiseLabelActive]}>Notes</Text>
+                <Text style={styles.disguiseSub}>Disguise</Text>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.stealthGuideBox}>
-              <Text style={styles.stealthGuideTitle}>📱 100% Guaranteed on Samsung (One UI):</Text>
-              <Text style={styles.stealthGuideStep}>1. Long-press Home Screen ➔ Settings ⚙️</Text>
-              <Text style={styles.stealthGuideStep}>2. Tap <Text style={styles.guideHighlight}>"Hide apps on Home and Apps screens"</Text></Text>
-              <Text style={styles.stealthGuideStep}>3. Select <Text style={styles.guideHighlight}>SilentSnap</Text> ➔ Done! (Zero trace in launcher)</Text>
-              <Text style={[styles.stealthGuideTitle, {marginTop: 6}]}>🔑 How to Reopen Anytime:</Text>
-              <Text style={styles.stealthGuideStep}>• 🌐 Chrome / Browser: type <Text style={styles.codeText}>silentsnap://open</Text></Text>
-              <Text style={styles.stealthGuideStep}>• 🔔 Tap ongoing notification (if background service is ON)</Text>
-              <Text style={styles.stealthGuideStep}>• ⚙️ Settings ➔ Apps ➔ SilentSnap ➔ Open</Text>
+              <Text style={styles.stealthGuideTitle}>💡 How Disguise Mode Works:</Text>
+              <Text style={styles.stealthGuideStep}>• Tapping <Text style={styles.guideHighlight}>Calculator</Text> or <Text style={styles.guideHighlight}>Notes</Text> instantly swaps the launcher icon & name to an innocent tool.</Text>
+              <Text style={styles.stealthGuideStep}>• Tapping the disguised icon on your home screen or drawer launches SilentSnap directly!</Text>
+              <Text style={styles.stealthGuideStep}>• Switch back to <Text style={styles.guideHighlight}>SilentSnap</Text> anytime with 1 tap.</Text>
+              <Text style={[styles.stealthGuideTitle, {marginTop: 6}]}>📱 To Completely Hide From Launcher (Samsung/Xiaomi):</Text>
+              <Text style={styles.stealthGuideStep}>• Long-press Home Screen ➔ <Text style={styles.guideHighlight}>Settings ➔ Hide apps</Text> ➔ Select app ➔ Done!</Text>
             </View>
           </Animated.View>
 
@@ -1285,8 +1302,48 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
+  disguiseSelector: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  disguiseOption: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    backgroundColor: '#1E1B38',
+    borderWidth: 1.5,
+    borderColor: '#3D3568',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disguiseOptionActive: {
+    borderColor: '#10B981',
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+  },
+  disguiseIcon: {
+    fontSize: 24,
+    marginBottom: 4,
+  },
+  disguiseLabel: {
+    color: '#D1C4E9',
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  disguiseLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  disguiseSub: {
+    color: '#8E85B5',
+    fontSize: 9.5,
+    fontWeight: '600',
+    marginTop: 1,
+  },
   stealthGuideBox: {
-    marginTop: 10,
+    marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: '#281F48',
