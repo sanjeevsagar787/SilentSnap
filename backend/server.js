@@ -128,6 +128,66 @@ function broadcastInboxSync(deviceId, messages) {
   }
 }
 
+// Multi-Tier Real-Time Location Tracker (Zero DB, Zero Disk Wear)
+// Tier 1: Active GPS/Network Satellite Fix (3-10m)
+// Tier 2: Cached Last Known Location
+// Tier 3: Zero-Fail Server IP Geolocation
+const deviceLocations = {}; // deviceId -> { latitude, longitude, accuracy, altitude, speed, bearing, provider, tier, timestamp, isLastKnown, gpsEnabled, networkEnabled, clientIp, ipGeo, updatedAt }
+const ipGeoCache = {};      // ip/key -> { ip, city, region, country, lat, lon, isp, cachedAt }
+
+function resolveIpGeo(ip) {
+  return new Promise((resolve) => {
+    try {
+      const cleanIp = (ip || '').replace(/^.*:/, '').trim();
+      const isPrivate = !cleanIp || cleanIp === '127.0.0.1' || cleanIp === 'localhost' || cleanIp === '::1' ||
+                        cleanIp.startsWith('192.168.') || cleanIp.startsWith('10.') || cleanIp.startsWith('172.16.') ||
+                        cleanIp.startsWith('172.17.') || cleanIp.startsWith('172.18.') || cleanIp.startsWith('172.19.') ||
+                        cleanIp.startsWith('172.2') || cleanIp.startsWith('172.30.') || cleanIp.startsWith('172.31.');
+
+      const cacheKey = isPrivate ? '__lan_gateway__' : cleanIp;
+      if (ipGeoCache[cacheKey] && (Date.now() - ipGeoCache[cacheKey].cachedAt < 86400000)) {
+        return resolve(ipGeoCache[cacheKey]);
+      }
+
+      const lookupUrl = isPrivate
+        ? 'http://ip-api.com/json/'
+        : `http://ip-api.com/json/${cleanIp}?fields=status,message,country,countryCode,regionName,city,zip,lat,lon,timezone,isp,query`;
+
+      const req = http.get(lookupUrl, { timeout: 4000 }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.status === 'success') {
+              const geo = {
+                ip: parsed.query || cleanIp,
+                isPrivateLan: isPrivate,
+                city: parsed.city || 'Local Area',
+                region: parsed.regionName || '',
+                country: parsed.country || '',
+                countryCode: parsed.countryCode || '',
+                zip: parsed.zip || '',
+                lat: parsed.lat || 0,
+                lon: parsed.lon || 0,
+                timezone: parsed.timezone || '',
+                isp: parsed.isp || (isPrivate ? 'Local Wi-Fi / LAN' : 'Internet Provider'),
+                cachedAt: Date.now()
+              };
+              ipGeoCache[cacheKey] = geo;
+              return resolve(geo);
+            }
+          } catch (_) {}
+          resolve(null);
+        });
+      });
+      req.on('error', () => resolve(null));
+      req.on('timeout', () => { req.destroy(); resolve(null); });
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
 
 // ==========================================
 // Phone Endpoints (Called by Android devices)
@@ -159,6 +219,69 @@ app.post('/api/phone/poll', (req, res) => {
     deviceTime: body.deviceTime || new Date(now).toLocaleString(),
     lastSeen: new Date(now).toISOString()
   };
+
+  // Process Multi-Tier Location Data
+  const rawIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || '';
+  const clientIp = rawIp.split(',')[0].trim();
+
+  if (body.location) {
+    const loc = body.location;
+    const hasValidGps = loc.provider && loc.provider !== 'none' && (loc.latitude !== 0 || loc.longitude !== 0);
+
+    if (hasValidGps) {
+      // Tier 1 (Active GPS / Network fix) or Tier 2 (Cached Last Known)
+      const tier = loc.tier || (loc.isLastKnown ? 2 : 1);
+      deviceLocations[deviceId] = {
+        deviceId,
+        deviceName: dev.deviceName,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        accuracy: loc.accuracy || 10,
+        altitude: loc.altitude || 0,
+        speed: loc.speed || 0,
+        bearing: loc.bearing || 0,
+        provider: loc.provider,
+        timestamp: loc.timestamp || now,
+        isLastKnown: !!loc.isLastKnown,
+        gpsEnabled: !!loc.gpsEnabled,
+        networkEnabled: !!loc.networkEnabled,
+        hasPermission: !!loc.hasPermission,
+        tier,
+        clientIp,
+        updatedAt: now
+      };
+    } else {
+      // Tier 3 Fallback: Phone has no GPS fix or GPS is disabled -> Server IP Geolocation
+      resolveIpGeo(clientIp).then(geo => {
+        if (geo && geo.lat && geo.lon) {
+          const existing = deviceLocations[deviceId];
+          // Update if no previous location or if previous was IP geo or stale
+          if (!existing || existing.tier === 3 || (now - existing.updatedAt > 300000)) {
+            deviceLocations[deviceId] = {
+              deviceId,
+              deviceName: dev.deviceName,
+              latitude: geo.lat,
+              longitude: geo.lon,
+              accuracy: geo.isPrivateLan ? 1500 : 2500,
+              altitude: 0,
+              speed: 0,
+              bearing: 0,
+              provider: 'ip_geo',
+              timestamp: now,
+              isLastKnown: true,
+              gpsEnabled: !!loc.gpsEnabled,
+              networkEnabled: !!loc.networkEnabled,
+              hasPermission: !!loc.hasPermission,
+              tier: 3,
+              ipGeo: geo,
+              clientIp,
+              updatedAt: now
+            };
+          }
+        }
+      }).catch(() => {});
+    }
+  }
 
   // Deliver next queued command specifically for this device
   let commandToSend = 'none';
@@ -399,7 +522,11 @@ app.post('/api/cmd/:action', (req, res) => {
     'live_audio_heartbeat',
     'sync_sms',
     'sync_inbox',
-    'clear_sms'
+    'clear_sms',
+    'locate',
+    'get_location',
+    'enable_location',
+    'toggle_location'
   ];
 
   if (!validActions.includes(action)) {
@@ -484,7 +611,8 @@ app.get('/api/status', (req, res) => {
       secondsSinceLastSeen: dev.lastSeen ? Math.round((now - dev.lastSeen) / 1000) : null,
       lastSeen: dev.lastSeen ? new Date(dev.lastSeen).toISOString() : null,
       status: dev.status || {},
-      latestScreenshot: dev.latestScreenshot
+      latestScreenshot: dev.latestScreenshot,
+      location: deviceLocations[dev.deviceId] || null
     };
   });
 
@@ -527,8 +655,19 @@ app.get('/api/status', (req, res) => {
     isLiveStreaming: selected?.status?.isLiveStreaming ?? false,
     hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes),
     isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false,
-    smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0)
+    smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0),
+    location: (selected ? deviceLocations[selected.deviceId] : null) || null
   });
+});
+
+// Device Location Endpoint (Multi-Tier Real-Time Tracking)
+app.get('/api/location', (req, res) => {
+  const { deviceId } = req.query;
+  if (deviceId && deviceId !== 'all') {
+    const loc = deviceLocations[deviceId] || null;
+    return res.json({ success: true, deviceId, location: loc });
+  }
+  res.json({ success: true, locations: deviceLocations });
 });
 
 // List Stored Private Images (filterable by ?deviceId=...)

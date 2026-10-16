@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SilentSnap Multi-Device Cloud Control Center</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0A0E1A; color: #E2E8F0; min-height: 100vh; padding: 24px; }
@@ -637,6 +639,78 @@
       color: #FFF;
       border-color: #3B82F6;
     }
+
+    /* Location Map & HUD Styles */
+    #locationMap {
+      border-radius: 12px;
+      width: 100%;
+      height: 100%;
+    }
+    .leaflet-container {
+      background-color: #0A0E1A !important;
+      font-family: inherit;
+    }
+    .location-body-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.8fr) minmax(280px, 1fr);
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 820px) {
+      .location-body-grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
+    .custom-gps-pin {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+    }
+    .gps-pin-dot {
+      width: 14px;
+      height: 14px;
+      background: #0284C7;
+      border: 2px solid #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(2, 132, 199, 0.9);
+      z-index: 2;
+    }
+    .gps-pin-pulse {
+      position: absolute;
+      width: 32px;
+      height: 32px;
+      background: rgba(2, 132, 199, 0.35);
+      border-radius: 50%;
+      animation: pulse 1.6s infinite ease-out;
+      z-index: 1;
+    }
+    .tier-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tier-pill.tier-1 {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #10B981;
+      color: #34D399;
+    }
+    .tier-pill.tier-2 {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid #F59E0B;
+      color: #FBBF24;
+    }
+    .tier-pill.tier-3 {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid #3B82F6;
+      color: #60A5FA;
+    }
   </style>
 </head>
 <body>
@@ -705,6 +779,11 @@
         <div class="card-value" id="valInboxMessages">0 Messages</div>
         <div class="card-sub" id="subInboxMessages">Real-time zero-DB relay</div>
       </div>
+      <div class="card" onclick="document.getElementById('locationSection').scrollIntoView({behavior:'smooth'})" style="cursor:pointer; border-color:#0284C7;">
+        <div class="card-label">Device GPS Location</div>
+        <div class="card-value" id="valLocation" style="font-size:16px; color:#38BDF8;">Checking…</div>
+        <div class="card-sub" id="subLocation">Multi-Tier Location Engine</div>
+      </div>
     </div>
 
     <!-- Quick Actions Panel -->
@@ -716,6 +795,8 @@
       <div class="button-group">
         <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
         <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()" style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️ Listen Live Mic</button>
+        <button class="btn-sync" onclick="sendCmd('locate')" style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍 Locate Device</button>
+        <button class="btn-autosnap" onclick="sendCmd('enable_location')" style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
         <button class="btn-sync" onclick="sendCmd('sync_sms')" style="background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(99,102,241,0.4);">📩 Sync Phone SMS</button>
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
         <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
@@ -801,6 +882,85 @@
       <!-- Messages List -->
       <div id="inboxListGrid" style="display:flex; flex-direction:column; gap:12px; margin-top:16px;">
         <div class="empty-state">No SMS messages loaded yet. Click "Sync from Phone" to fetch device inbox!</div>
+      </div>
+    </div>
+
+    <!-- Real-Time Multi-Tier Device Location & GPS Tracker Section -->
+    <div class="vault-section" id="locationSection">
+      <div class="panel-title">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span>📍 Live Device GPS & Multi-Tier Location Tracker</span>
+          <span class="live-badge" id="locTierBadge" style="display:inline-flex; background:rgba(2,132,199,0.18); border-color:#0284C7; color:#38BDF8;">
+            <span class="live-radar-dot" id="locRadarDot" style="background:#38BDF8;"></span>
+            <span id="locTierText">TIER 1 • GPS SATELLITE</span>
+          </span>
+          <span class="live-stat-pill" id="locAccuracyBadge">🎯 <span id="locAccuracyVal">± -- m</span></span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button class="btn-sync" style="padding:6px 14px; font-size:12px; background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700;" onclick="sendCmd('locate')">📍 Locate Device Now</button>
+          <button class="btn-autosnap" style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF;" onclick="sendCmd('enable_location')" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS (A11y)</button>
+          <a id="btnGmapsLink" href="#" target="_blank" style="text-decoration:none;">
+            <button style="padding:6px 12px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#38BDF8;">🗺️ Google Maps</button>
+          </a>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="recenterMap()">🎯 Center Pin</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="fetchDeviceLocation()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <!-- Location Body: Map + Telemetry Grid -->
+      <div class="location-body-grid">
+        <!-- Leaflet Map Container -->
+        <div style="position:relative; width:100%; height:380px; background:#0B0F19; border-radius:12px; border:1px solid #1E293B; overflow:hidden;">
+          <div id="locationMap" style="width:100%; height:100%; z-index:1;"></div>
+          <div id="mapOverlayNotice" style="position:absolute; bottom:12px; left:12px; z-index:1000; background:rgba(15,23,42,0.85); backdrop-filter:blur(6px); border:1px solid #334155; padding:6px 12px; border-radius:8px; font-size:11px; color:#94A3B8;">
+            📍 Real-time OpenStreetMap coordinates
+          </div>
+        </div>
+
+        <!-- Telemetry & Status HUD -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:12px 14px;">
+            <div style="font-size:11px; text-transform:uppercase; color:#94A3B8; font-weight:700; letter-spacing:0.5px;">Coordinates (Latitude, Longitude)</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px;">
+              <span id="locCoordsText" style="font-size:15px; font-weight:700; color:#38BDF8; font-family:monospace;">--.------, --.------</span>
+              <button onclick="copyLocationCoords()" style="padding:4px 8px; font-size:10px; background:#1E293B; border:1px solid #334155; color:#94A3B8; border-radius:6px; cursor:pointer;">📋 Copy</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Location Provider</div>
+              <div id="locProviderVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">GPS Satellite</div>
+            </div>
+            <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Accuracy Radius</div>
+              <div id="locAccuracyHud" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">± -- m</div>
+            </div>
+            <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Speed / Movement</div>
+              <div id="locSpeedVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">0 km/h</div>
+            </div>
+            <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Altitude</div>
+              <div id="locAltitudeVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">-- m</div>
+            </div>
+          </div>
+
+          <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Phone GPS Hardware Status</div>
+            <div id="locGpsStateVal" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">ENABLED 🟢</div>
+          </div>
+
+          <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Last Fix Timestamp</div>
+            <div id="locTimestampVal" style="font-size:12px; font-weight:600; color:#94A3B8; margin-top:3px;">--</div>
+          </div>
+
+          <!-- Tier Explanation Note -->
+          <div id="locTierNote" style="font-size:11px; line-height:1.4; color:#64748B; padding:4px 6px;">
+            💡 <b>Multi-Tier Protection:</b> Pinpoint GPS is used when active. If turned off, SilentSnap automatically falls back to last known cache, and then zero-fail server IP Geolocation!
+          </div>
+        </div>
       </div>
     </div>
 
@@ -930,6 +1090,7 @@
       loadMeetings();
       loadInbox();
       initInboxWebSocket();
+      fetchDeviceLocation();
 
       // Trigger status update for the selected device
       fetch('/api/status?deviceId=' + encodeURIComponent(devId))
@@ -2279,6 +2440,229 @@
         const dot = document.getElementById('audioStatusDot');
         if (dot) dot.style.background = '#10B981';
       }
+
+      // Multi-Tier Location Sync
+      if (data.location) {
+        updateLocationUI(data.location);
+      }
+    }
+
+    // ==========================================
+    // Multi-Tier Real-Time Location Tracker
+    // ==========================================
+    let leafletMap = null;
+    let locMarker = null;
+    let locAccuracyCircle = null;
+    let currentLocationData = null;
+    let mapInitialized = false;
+
+    function initLocationMap(initialLat = 20.5937, initialLng = 78.9629, zoom = 5) {
+      if (mapInitialized && leafletMap) return;
+      const mapContainer = document.getElementById('locationMap');
+      if (!mapContainer || typeof L === 'undefined') return;
+
+      try {
+        leafletMap = L.map('locationMap', {
+          zoomControl: true,
+          attributionControl: false
+        }).setView([initialLat, initialLng], zoom);
+
+        // CartoDB Dark Matter tiles (Dark Mode UI match)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          maxZoom: 19,
+          subdomains: 'abcd'
+        }).addTo(leafletMap);
+
+        // Custom Glowing GPS Pin
+        const gpsIcon = L.divIcon({
+          className: 'custom-gps-pin',
+          html: '<div class="gps-pin-pulse"></div><div class="gps-pin-dot"></div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+
+        locMarker = L.marker([initialLat, initialLng], { icon: gpsIcon }).addTo(leafletMap);
+        locAccuracyCircle = L.circle([initialLat, initialLng], {
+          radius: 100,
+          color: '#0284C7',
+          fillColor: '#38BDF8',
+          fillOpacity: 0.15,
+          weight: 1.5
+        }).addTo(leafletMap);
+
+        mapInitialized = true;
+      } catch (e) {
+        console.warn('[LocationMap] Init error:', e);
+      }
+    }
+
+    async function fetchDeviceLocation() {
+      try {
+        let url = '/api/location';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.location) {
+          updateLocationUI(data.location);
+        } else if (data.locations) {
+          const locs = Object.values(data.locations);
+          if (locs.length > 0) {
+            updateLocationUI(locs[0]);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function updateLocationUI(loc) {
+      if (!loc) return;
+      currentLocationData = loc;
+
+      const lat = Number(loc.latitude) || 0;
+      const lng = Number(loc.longitude) || 0;
+      const accuracy = Number(loc.accuracy) || 0;
+      const tier = Number(loc.tier) || (loc.provider === 'ip_geo' ? 3 : (loc.isLastKnown ? 2 : 1));
+      const hasFix = (lat !== 0 || lng !== 0);
+
+      // Update Top Card
+      const valLocation = document.getElementById('valLocation');
+      const subLocation = document.getElementById('subLocation');
+      if (valLocation) {
+        if (hasFix) {
+          valLocation.innerText = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+          valLocation.className = 'card-value active';
+        } else {
+          valLocation.innerText = 'Acquiring Fix…';
+          valLocation.className = 'card-value warn';
+        }
+      }
+
+      if (subLocation) {
+        if (tier === 1) {
+          subLocation.innerText = `🛰️ Tier 1 GPS Active (±${Math.round(accuracy)}m)`;
+        } else if (tier === 2) {
+          subLocation.innerText = `🕒 Tier 2 Cached (${formatRelativeTime(loc.timestamp)})`;
+        } else {
+          const city = loc.ipGeo?.city || 'IP Network';
+          subLocation.innerText = `🌐 Tier 3 IP Geo (${city})`;
+        }
+      }
+
+      // Update Section Badge & Tier Pill
+      const tierBadge = document.getElementById('locTierBadge');
+      const tierText = document.getElementById('locTierText');
+      const radarDot = document.getElementById('locRadarDot');
+      const accBadgeVal = document.getElementById('locAccuracyVal');
+
+      if (tierBadge && tierText) {
+        if (tier === 1) {
+          tierBadge.style.background = 'rgba(16, 185, 129, 0.2)';
+          tierBadge.style.borderColor = '#10B981';
+          tierBadge.style.color = '#34D399';
+          if (radarDot) radarDot.style.background = '#10B981';
+          tierText.innerText = 'TIER 1 • HIGH ACCURACY GPS';
+        } else if (tier === 2) {
+          tierBadge.style.background = 'rgba(245, 158, 11, 0.2)';
+          tierBadge.style.borderColor = '#F59E0B';
+          tierBadge.style.color = '#FBBF24';
+          if (radarDot) radarDot.style.background = '#F59E0B';
+          tierText.innerText = 'TIER 2 • LAST KNOWN CACHE';
+        } else {
+          tierBadge.style.background = 'rgba(59, 130, 246, 0.2)';
+          tierBadge.style.borderColor = '#3B82F6';
+          tierBadge.style.color = '#60A5FA';
+          if (radarDot) radarDot.style.background = '#3B82F6';
+          tierText.innerText = 'TIER 3 • SERVER IP GEOLOCATION';
+        }
+      }
+
+      if (accBadgeVal) {
+        accBadgeVal.innerText = accuracy > 0 ? `± ${Math.round(accuracy)} m` : '± -- m';
+      }
+
+      // Update HUD Values
+      const coordsText = document.getElementById('locCoordsText');
+      if (coordsText) coordsText.innerText = hasFix ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '--.------, --.------';
+
+      const provVal = document.getElementById('locProviderVal');
+      if (provVal) {
+        const p = (loc.provider || '').toLowerCase();
+        if (p === 'gps') provVal.innerText = '🛰️ GPS Satellite';
+        else if (p === 'network') provVal.innerText = '📶 Wi-Fi / Cell Tower';
+        else if (p === 'ip_geo') provVal.innerText = `🌐 IP (${loc.ipGeo?.city || 'LAN'})`;
+        else provVal.innerText = (loc.provider || 'UNKNOWN').toUpperCase();
+      }
+
+      const accHud = document.getElementById('locAccuracyHud');
+      if (accHud) accHud.innerText = accuracy > 0 ? `± ${Math.round(accuracy)} m` : '± -- m';
+
+      const speedVal = document.getElementById('locSpeedVal');
+      if (speedVal) {
+        const kmh = (Number(loc.speed) || 0) * 3.6;
+        speedVal.innerText = `${kmh.toFixed(1)} km/h`;
+      }
+
+      const altVal = document.getElementById('locAltitudeVal');
+      if (altVal) {
+        altVal.innerText = loc.altitude ? `${Math.round(loc.altitude)} m` : '-- m';
+      }
+
+      const gpsStateVal = document.getElementById('locGpsStateVal');
+      if (gpsStateVal) {
+        gpsStateVal.innerText = loc.gpsEnabled ? 'ENABLED 🟢' : 'DISABLED 🔴 (Using Fallback)';
+        gpsStateVal.style.color = loc.gpsEnabled ? '#10B981' : '#EF4444';
+      }
+
+      const timeVal = document.getElementById('locTimestampVal');
+      if (timeVal) {
+        const t = loc.timestamp || loc.updatedAt;
+        timeVal.innerText = t ? `${new Date(t).toLocaleTimeString()} (${formatRelativeTime(t)})` : '--';
+      }
+
+      // Update Google Maps Link
+      const gmapsBtn = document.getElementById('btnGmapsLink');
+      if (gmapsBtn && hasFix) {
+        gmapsBtn.href = `https://www.google.com/maps?q=${lat},${lng}`;
+      }
+
+      // Update Leaflet Map
+      if (hasFix) {
+        if (!mapInitialized) {
+          initLocationMap(lat, lng, tier === 3 ? 12 : 16);
+        } else if (leafletMap) {
+          if (locMarker) locMarker.setLatLng([lat, lng]);
+          if (locAccuracyCircle) {
+            locAccuracyCircle.setLatLng([lat, lng]);
+            locAccuracyCircle.setRadius(accuracy || 30);
+          }
+          locMarker.bindPopup(`<b>${escapeHtml(loc.deviceName || 'Device')}</b><br>Accuracy: ±${Math.round(accuracy)}m<br>Provider: ${loc.provider}`);
+        }
+      }
+    }
+
+    function recenterMap() {
+      if (!currentLocationData || !leafletMap) return;
+      const lat = Number(currentLocationData.latitude) || 0;
+      const lng = Number(currentLocationData.longitude) || 0;
+      if (lat !== 0 || lng !== 0) {
+        leafletMap.setView([lat, lng], currentLocationData.tier === 3 ? 12 : 16, { animate: true });
+        showToast('🎯 Map centered on device pin', false);
+      } else {
+        showToast('No active coordinates to center on', true);
+      }
+    }
+
+    function copyLocationCoords() {
+      if (!currentLocationData) return;
+      const lat = Number(currentLocationData.latitude) || 0;
+      const lng = Number(currentLocationData.longitude) || 0;
+      if (lat !== 0 || lng !== 0) {
+        navigator.clipboard.writeText(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        showToast('📋 Coordinates copied to clipboard!', false);
+      } else {
+        showToast('No coordinates available', true);
+      }
     }
 
     // Auto poll status every 3 seconds
@@ -2300,6 +2684,10 @@
     loadMeetings();
     loadInbox();
     initInboxWebSocket();
+    fetchDeviceLocation();
+    setTimeout(function() {
+      if (!mapInitialized) initLocationMap();
+    }, 600);
   </script>
 </body>
 </html>

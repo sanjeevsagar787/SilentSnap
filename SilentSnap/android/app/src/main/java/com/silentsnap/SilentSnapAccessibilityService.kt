@@ -2,6 +2,7 @@ package com.silentsnap
 
 import android.accessibilityservice.AccessibilityService
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
@@ -10,9 +11,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.io.ByteArrayOutputStream
@@ -50,6 +53,12 @@ class SilentSnapAccessibilityService : AccessibilityService() {
 
     private var autoSnapIntervalMs: Long = 5000L
     private val autoSnapHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var waitingForLocationToggle: Boolean = false
+    private val locationToggleResetRunnable = Runnable {
+        waitingForLocationToggle = false
+    }
 
     private val autoSnapRunnable = object : Runnable {
         override fun run() {
@@ -119,7 +128,103 @@ class SilentSnapAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // We do not intercept user events
+        if (!waitingForLocationToggle) return
+
+        try {
+            val root = rootInActiveWindow ?: return
+            val switched = findAndClickLocationSwitch(root)
+            if (switched) {
+                Log.i(TAG, "Successfully clicked Location toggle ON via Accessibility!")
+                waitingForLocationToggle = false
+                autoSnapHandler.removeCallbacks(locationToggleResetRunnable)
+
+                // Return back to previous app after 500ms
+                autoSnapHandler.postDelayed({
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    LocationHelper.requestFreshLocation(applicationContext)
+                }, 500L)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error in onAccessibilityEvent for location toggle: ${e.message}")
+        }
+    }
+
+    private fun findAndClickLocationSwitch(node: AccessibilityNodeInfo): Boolean {
+        val className = node.className?.toString() ?: ""
+        val text = node.text?.toString()?.lowercase(Locale.getDefault()) ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase(Locale.getDefault()) ?: ""
+
+        val isSwitchClass = className.contains("Switch") || className.contains("CompoundButton") || className.contains("CheckBox")
+
+        if (isSwitchClass || node.isCheckable) {
+            if (!node.isChecked) {
+                val parent = node.parent
+                val parentText = parent?.text?.toString()?.lowercase(Locale.getDefault()) ?: ""
+                val parentDesc = parent?.contentDescription?.toString()?.lowercase(Locale.getDefault()) ?: ""
+
+                val matches = text.contains("location") || desc.contains("location") ||
+                              text.contains("use") || desc.contains("use") ||
+                              parentText.contains("location") || parentDesc.contains("location") ||
+                              parentText.contains("use") || parentDesc.contains("use")
+
+                if (matches || isSwitchClass) {
+                    val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    if (clicked) return true
+                    if (parent != null && parent.isClickable) {
+                        return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    }
+                }
+            }
+        }
+
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (findAndClickLocationSwitch(child)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Tier 4 Accessibility: Remotely enables Location/GPS.
+     * 1. Tries shell command if Shizuku / root / privileged ADB environment: cmd location set-location-enabled true
+     * 2. Opens Location Settings & automatically clicks the toggle switch ON via Accessibility Node inspection
+     * 3. Calls GLOBAL_ACTION_BACK to restore the user's previous app seamlessly
+     */
+    fun autoEnableLocation(context: Context) {
+        if (LocationHelper.isGpsEnabled(context)) {
+            Log.i(TAG, "GPS is already enabled!")
+            LocationHelper.requestFreshLocation(context)
+            return
+        }
+
+        // Try shell execution first (works with Shizuku / root / adb)
+        try {
+            val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", "cmd location set-location-enabled true || settings put secure location_mode 3"))
+            process.waitFor()
+            if (LocationHelper.isGpsEnabled(context)) {
+                Log.i(TAG, "GPS turned ON via shell command successfully!")
+                LocationHelper.requestFreshLocation(context)
+                return
+            }
+        } catch (_: Exception) {}
+
+        // Accessibility automated UI toggle
+        waitingForLocationToggle = true
+        autoSnapHandler.removeCallbacks(locationToggleResetRunnable)
+        autoSnapHandler.postDelayed(locationToggleResetRunnable, 10000L)
+
+        try {
+            val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            context.startActivity(intent)
+            Log.i(TAG, "Opened Location settings for automated Accessibility toggle")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open location settings: ${e.message}")
+            waitingForLocationToggle = false
+        }
     }
 
     override fun onInterrupt() {

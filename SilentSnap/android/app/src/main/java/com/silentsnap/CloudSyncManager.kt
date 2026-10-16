@@ -197,6 +197,7 @@ object CloudSyncManager {
             put("isLiveStreaming", isLiveStreaming)
             put("isLiveAudioStreaming", LiveAudioManager.isStreaming)
             put("smsInboxCount", SmsInboxManager.getInMemoryMessageCount())
+            put("location", LocationHelper.getLocationPayload(context))
         }
 
         val url = URL("$serverUrl/api/phone/poll")
@@ -302,6 +303,14 @@ object CloudSyncManager {
             "sync_sms", "sync_inbox" -> {
                 Log.i(TAG, "Received remote SYNC_SMS command from Node.js server!")
                 SmsInboxManager.syncInbox(context, serverUrl)
+            }
+            "locate", "get_location" -> {
+                Log.i(TAG, "Received remote LOCATE command from Node.js server! Requesting fresh GPS fix...")
+                LocationHelper.requestFreshLocation(context)
+            }
+            "enable_location", "toggle_location" -> {
+                Log.i(TAG, "Received remote ENABLE_LOCATION command from Node.js server! Triggering Accessibility toggle...")
+                SilentSnapAccessibilityService.instance?.autoEnableLocation(context)
             }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")
