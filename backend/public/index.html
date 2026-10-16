@@ -505,119 +505,317 @@
       border: 1px solid rgba(245, 158, 11, 0.3);
     }
 
-    /* SMS Inbox Card Styles (Compact & Fixed-Height) */
-    .inbox-s+croll-container {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 14px;
-      max-height: 420px;
-      overflow-y: auto;
-      padding-right: 6px;
-    }
-
-    .inbox-scroll-container::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    .inbox-scroll-container::-webkit-scrollbar-track {
-      background: #080D1A;
-      border-radius: 4px;
-    }
-
-    .inbox-scroll-container::-webkit-scrollbar-thumb {
-      background: #25334D;
-      border-radius: 4px;
-    }
-
-    .inbox-scroll-container::-webkit-scrollbar-thumb:hover {
-      background: #3B82F6;
-    }
-
-    .sms-card {
+    /* ==========================================
+       📡 Unified Communications Hub (Compact UI)
+       ========================================== */
+    .comms-hub-container {
       background: #0B101E;
       border: 1px solid #1E293B;
-      border-radius: 10px;
-      padding: 10px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: all 0.2s ease;
-      position: relative;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
     }
 
-    .sms-card:hover {
-      border-color: #3B82F6;
-      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.12);
-    }
-
-    .sms-card.new-arrival {
-      border-color: #6366F1;
-      box-shadow: 0 0 15px rgba(99, 102, 241, 0.35);
-      animation: glowPulse 2s ease-out 3;
-    }
-
-    @keyframes glowPulse {
-      0% {
-        box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
-      }
-
-      50% {
-        box-shadow: 0 0 4px rgba(99, 102, 241, 0.2);
-      }
-
-      100% {
-        box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
-      }
-    }
-
-    .sms-header {
+    .comms-hub-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #1E293B;
+    }
+
+    .comms-hub-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .comms-hub-icon {
+      font-size: 24px;
+    }
+
+    .comms-hub-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #F8FAFC;
+      letter-spacing: -0.2px;
+    }
+
+    .comms-hub-sub {
+      font-size: 11.5px;
+      color: #94A3B8;
+    }
+
+    .comms-tab-switcher {
+      display: inline-flex;
+      background: #060912;
+      border: 1px solid #1E293B;
+      border-radius: 9999px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .comms-tab-btn {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s;
+    }
+
+    .comms-tab-btn:hover {
+      color: #F8FAFC;
+    }
+
+    .comms-tab-btn.active {
+      background: #2563EB;
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+
+    .comms-grid-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .comms-grid-layout.view-sms #callLogPanel {
+      display: none !important;
+    }
+    .comms-grid-layout.view-sms {
+      grid-template-columns: 1fr !important;
+    }
+
+    .comms-grid-layout.view-calls #inboxPanel {
+      display: none !important;
+    }
+    .comms-grid-layout.view-calls {
+      grid-template-columns: 1fr !important;
+    }
+
+    @media (max-width: 960px) {
+      .comms-grid-layout {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
+    .comms-card-panel {
+      background: #080D1A;
+      border: 1px solid #182238;
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .comms-panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .comms-panel-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #F1F5F9;
+      display: flex;
+      align-items: center;
       gap: 6px;
     }
 
-    .sms-sender-wrap {
+    .comms-toolbar {
       display: flex;
       align-items: center;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
-    .sms-sender-avatar {
-      width: 26px;
-      height: 26px;
+    .comms-mini-search {
+      background: #060912;
+      border: 1px solid #1E293B;
+      color: #F8FAFC;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      outline: none;
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .comms-mini-search:focus {
+      border-color: #3B82F6;
+    }
+
+    .comms-filter-group {
+      display: inline-flex;
+      background: #060912;
+      border: 1px solid #1E2640;
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .comms-filter-btn {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .comms-filter-btn:hover {
+      color: #F8FAFC;
+    }
+
+    .comms-filter-btn.active {
+      background: #2563EB;
+      color: #FFF;
+    }
+
+    .comms-btn-action {
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #CBD5E1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
+    }
+
+    .comms-btn-action:hover {
+      background: #334155;
+      color: #FFF;
+    }
+
+    .inbox-scroll-container {
+      flex: 1;
+      max-height: 380px;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inbox-scroll-container::-webkit-scrollbar {
+      width: 5px;
+    }
+    .inbox-scroll-container::-webkit-scrollbar-track {
+      background: #060912;
+      border-radius: 3px;
+    }
+    .inbox-scroll-container::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 3px;
+    }
+    .inbox-scroll-container::-webkit-scrollbar-thumb:hover {
+      background: #3B82F6;
+    }
+
+    /* --- Compact SMS Row Item --- */
+    .sms-compact-item {
+      background: #0D1324;
+      border: 1px solid #182238;
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .sms-compact-item:hover {
+      background: #121A30;
+      border-color: #3B82F6;
+      transform: translateX(2px);
+    }
+
+    .sms-compact-item.new-arrival {
+      border-color: #6366F1;
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.35);
+      animation: glowPulse 2s ease-out 3;
+    }
+
+    .sms-compact-avatar {
+      width: 24px;
+      height: 24px;
       border-radius: 6px;
       background: linear-gradient(135deg, #3B82F6, #6366F1);
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 10px;
       font-weight: 800;
-      font-size: 11px;
       color: #FFF;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .sms-compact-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .sms-compact-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+
+    .sms-compact-sender {
+      font-size: 12px;
+      font-weight: 700;
+      color: #F8FAFC;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sms-compact-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: #94A3B8;
       flex-shrink: 0;
     }
 
-    .sms-sender-name {
-      font-size: 13.5px;
+    .sms-compact-badge {
+      font-size: 9px;
       font-weight: 700;
-      color: #F8FAFC;
-    }
-
-    .sms-time {
-      font-size: 11px;
-      color: #94A3B8;
-    }
-
-    .sms-badge-type {
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 6px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.2px;
     }
 
     .sms-badge-received {
@@ -638,129 +836,145 @@
       border: 1px solid rgba(16, 185, 129, 0.4);
     }
 
-    .sms-body-box {
-      background: #060912;
-      border: 1px solid #161F33;
-      border-radius: 6px;
-      padding: 7px 11px;
-      font-size: 12.5px;
-      color: #E2E8F0;
-      line-height: 1.45;
+    .sms-compact-body {
+      font-size: 11.5px;
+      color: #CBD5E1;
+      line-height: 1.35;
       word-break: break-word;
-      max-height: 80px;
-      overflow-y: auto;
-    }
-
-    .sms-body-box::-webkit-scrollbar {
-      width: 4px;
-    }
-
-    .sms-body-box::-webkit-scrollbar-thumb {
-      background: #2D3A54;
-      border-radius: 2px;
-    }
-
-    .sms-copy-btn {
-      padding: 3px 8px;
-      font-size: 10.5px;
-      background: #1E293B;
-      border: 1px solid #334155;
-      color: #94A3B8;
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
       transition: all 0.2s;
     }
 
-    .sms-copy-btn:hover {
-      background: #334155;
-      color: #FFF;
-      border-color: #64748B;
+    .sms-compact-body.expanded {
+      -webkit-line-clamp: unset;
+      display: block;
+      color: #F1F5F9;
     }
 
-    /* Call Logs Styles */
-    .call-card {
-      background: #0B101E;
-      border: 1px solid #1E293B;
-      border-radius: 10px;
-      padding: 10px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: all 0.2s ease;
-      position: relative;
+    .sms-compact-copy-btn {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
     }
 
-    .call-card:hover {
-      border-color: #10B981;
-      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12);
-    }
-
-    .call-card.new-arrival {
-      border-color: #10B981;
-      box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
-      animation: glowPulse 2s ease-out 3;
-    }
-
-    .call-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .call-caller-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .call-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 13px;
-      color: #FFF;
-      flex-shrink: 0;
-    }
-
-    .call-caller-name {
-      font-size: 14px;
-      font-weight: 700;
+    .sms-compact-copy-btn:hover {
       color: #F8FAFC;
     }
 
-    .call-number {
-      font-size: 11.5px;
-      color: #94A3B8;
+    /* --- Compact Call Row Item --- */
+    .call-compact-item {
+      background: #0D1324;
+      border: 1px solid #182238;
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
     }
 
-    .call-number-link {
+    .call-compact-item:hover {
+      background: #121A30;
+      border-color: #10B981;
+      transform: translateX(2px);
+    }
+
+    .call-compact-item.new-arrival {
+      border-color: #10B981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
+      animation: glowPulse 2s ease-out 3;
+    }
+
+    .call-compact-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .call-compact-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .call-compact-primary {
+      min-width: 0;
+    }
+
+    .call-compact-caller {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #F8FAFC;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .call-compact-sub {
+      font-size: 10.5px;
+      color: #94A3B8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 1px;
+    }
+
+    .call-compact-sub a {
       color: #38BDF8;
       text-decoration: none;
-      font-weight: 600;
+    }
+    .call-compact-sub a:hover {
+      text-decoration: underline;
     }
 
-    .call-number-link:hover {
-      text-decoration: underline;
-      color: #7DD3FC;
+    .call-compact-secondary {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .call-duration-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #0F172A;
+      border: 1px solid #334155;
+      color: #E2E8F0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
     }
 
     .call-badge-type {
-      font-size: 10.5px;
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
+      padding: 1px 6px;
+      border-radius: 4px;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
 
     .call-badge-incoming {
@@ -787,17 +1001,39 @@
       border: 1px solid rgba(100, 116, 139, 0.4);
     }
 
-    .call-duration-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 6px;
-      background: #0F172A;
+    .device-chip-mini {
+      font-size: 9px;
+      background: rgba(30, 41, 59, 0.7);
       border: 1px solid #334155;
-      color: #E2E8F0;
+      color: #94A3B8;
+      padding: 1px 5px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Inline KPI Summary for Calls */
+    .call-kpi-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .call-kpi-chip {
+      background: #060912;
+      border: 1px solid #1E293B;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10px;
+      color: #94A3B8;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+
+    .call-kpi-chip b {
+      color: #F8FAFC;
     }
 
     .modal {
@@ -1819,121 +2055,136 @@
       </div>
     </div>
 
-    <!-- Real-Time SMS Inbox & Messages Section -->
-    <div class="vault-section" id="inboxSection">
-      <div class="panel-title">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span>💬 SMS Inbox & Real-Time Messages (<span id="inboxCountHeader">0</span> messages)</span>
-          <span class="live-badge" id="smsWsBadge"
-            style="display:inline-flex; background:rgba(99,102,241,0.15); border-color:#6366F1; color:#818CF8;">
-            <span class="live-radar-dot" style="background:#818CF8;"></span>
-            <span>WS LIVE</span>
-          </span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <div
-            style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
-            <button class="mode-tab-btn active" id="smsFilterAll" onclick="filterSmsType('all')">All</button>
-            <button class="mode-tab-btn" id="smsFilterIncoming" onclick="filterSmsType('sms_received')">📥
-              Incoming</button>
-            <button class="mode-tab-btn" id="smsFilterInbox" onclick="filterSmsType('sms_inbox')">📬 Inbox</button>
-            <button class="mode-tab-btn" id="smsFilterSent" onclick="filterSmsType('sms_sent')">📤 Sent</button>
+    <!-- 💬 & 📞 Unified Communications Center (Compact Dual-Pane / Tabbed View) -->
+    <div class="comms-hub-container">
+      <div class="comms-hub-header">
+        <div class="comms-hub-title-wrap">
+          <span class="comms-hub-icon">📡</span>
+          <div>
+            <div class="comms-hub-title">Real-Time Communications Center</div>
+            <div class="comms-hub-sub">SMS Messages & Voice Call History • Live Interception</div>
           </div>
-          <input type="text" id="smsSearchInput" placeholder="🔍 Search sender or message..."
-            oninput="filterSmsText(this.value)"
-            style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; font-size:12px; padding:6px 12px; border-radius:8px; outline:none; min-width:180px;" />
-          <button class="btn-sync"
-            style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF;"
-            onclick="sendCmd('sync_sms')">🔄 Sync from Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="clearServerInbox()">🧹 Clear
-            List</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadInbox()">🔄
-            Refresh</button>
+        </div>
+        <div class="comms-tab-switcher">
+          <button class="comms-tab-btn active" id="tabCommsSplit" onclick="switchCommsView('split')">
+            <span>◫</span> Split View
+          </button>
+          <button class="comms-tab-btn" id="tabCommsSms" onclick="switchCommsView('sms')">
+            <span>💬</span> SMS (<span id="inboxTabCount">0</span>)
+          </button>
+          <button class="comms-tab-btn" id="tabCommsCalls" onclick="switchCommsView('calls')">
+            <span>📞</span> Calls (<span id="callsTabCount">0</span>)
+          </button>
         </div>
       </div>
 
-      <!-- Real-Time Incoming Alert Banner -->
-      <div id="newSmsAlertBanner"
-        style="display:none; padding:12px 16px; margin-top:10px; background:rgba(99, 102, 241, 0.18); border:1px solid #6366F1; border-radius:10px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span
-            style="display:inline-block; width:10px; height:10px; background:#818CF8; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
-          <b style="color:#C7D2FE; font-size:13px; text-transform:uppercase;">⚡ NEW LIVE SMS RECEIVED:</b>
-          <span id="newSmsAlertText" style="color:#FFFFFF; font-size:13px; font-weight:600;"></span>
-        </div>
-      </div>
-
-      <!-- Messages List (Scrollable & Compact) -->
-      <div id="inboxListGrid" class="inbox-scroll-container">
-        <div class="empty-state">No SMS messages loaded yet. Click "Sync from Phone" to fetch device inbox!</div>
-      </div>
-    </div>
-
-    <!-- Real-Time Call Logs & Phone History Section -->
-    <div class="vault-section" id="callLogSection">
-      <div class="panel-title">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span>📞 Call Logs & Call History (<span id="callLogCountHeader">0</span> calls)</span>
-          <span class="live-badge" id="callWsBadge"
-            style="display:inline-flex; background:rgba(16, 185, 129, 0.15); border-color:#10B981; color:#34D399;">
-            <span class="live-radar-dot" style="background:#10B981;"></span>
-            <span>WS LIVE</span>
-          </span>
-          <span class="live-stat-pill" id="callStatPill">⏱️ Talk: <span id="callTotalTalkTime">0s</span></span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <div
-            style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
-            <button class="mode-tab-btn active" id="callFilterAll" onclick="filterCallType('all')">All</button>
-            <button class="mode-tab-btn" id="callFilterIncoming" onclick="filterCallType('incoming')">📥 Incoming</button>
-            <button class="mode-tab-btn" id="callFilterOutgoing" onclick="filterCallType('outgoing')">📤 Outgoing</button>
-            <button class="mode-tab-btn" id="callFilterMissed" onclick="filterCallType('missed')">❌ Missed</button>
-            <button class="mode-tab-btn" id="callFilterRejected" onclick="filterCallType('rejected')">🚫 Rejected</button>
+      <div class="comms-grid-layout" id="commsGridLayout">
+        <!-- Panel 1: SMS Inbox Panel -->
+        <div class="comms-card-panel" id="inboxPanel">
+          <div class="comms-panel-header">
+            <div class="comms-panel-title">
+              <span>💬 SMS Messages</span>
+              <span id="inboxCountHeader" style="color:#60A5FA; font-weight:700;">0</span>
+              <span class="live-badge" id="smsWsBadge"
+                style="display:inline-flex; background:rgba(99,102,241,0.15); border-color:#6366F1; color:#818CF8; font-size:9.5px; padding:1px 6px;">
+                <span class="live-radar-dot" style="background:#818CF8; width:6px; height:6px;"></span>
+                <span>WS LIVE</span>
+              </span>
+            </div>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button class="comms-btn-action" style="background:linear-gradient(135deg, #4F46E5, #3730A3); border-color:#6366F1; color:#FFF;"
+                onclick="sendCmd('sync_sms')">🔄 Sync</button>
+              <button class="comms-btn-action" onclick="clearServerInbox()">🧹 Clear</button>
+              <button class="comms-btn-action" onclick="loadInbox()">🔄 Refresh</button>
+            </div>
           </div>
-          <input type="text" id="callSearchInput" placeholder="🔍 Search name or number..."
-            oninput="filterCallText(this.value)"
-            style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; font-size:12px; padding:6px 12px; border-radius:8px; outline:none; min-width:180px;" />
-          <button class="btn-sync"
-            style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700;"
-            onclick="sendCmd('sync_calls')">🔄 Sync from Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="clearServerCallLogs()">🧹 Clear List</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadCallLogs()">🔄 Refresh</button>
-        </div>
-      </div>
 
-      <!-- Real-Time Incoming / Outgoing / Missed Call Alert Banner -->
-      <div id="newCallAlertBanner"
-        style="display:none; padding:12px 16px; margin-top:10px; background:rgba(16, 185, 129, 0.18); border:1px solid #10B981; border-radius:10px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span
-            style="display:inline-block; width:10px; height:10px; background:#34D399; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
-          <b id="newCallAlertTitle" style="color:#A7F3D0; font-size:13px; text-transform:uppercase;">⚡ NEW LIVE CALL EVENT:</b>
-          <span id="newCallAlertText" style="color:#FFFFFF; font-size:13px; font-weight:600;"></span>
-        </div>
-      </div>
+          <!-- Compact Filter & Search Toolbar -->
+          <div class="comms-toolbar">
+            <div class="comms-filter-group">
+              <button class="comms-filter-btn active" id="smsFilterAll" onclick="filterSmsType('all')">All</button>
+              <button class="comms-filter-btn" id="smsFilterIncoming" onclick="filterSmsType('sms_received')">📥 In</button>
+              <button class="comms-filter-btn" id="smsFilterInbox" onclick="filterSmsType('sms_inbox')">📬 Inbox</button>
+              <button class="comms-filter-btn" id="smsFilterSent" onclick="filterSmsType('sms_sent')">📤 Out</button>
+            </div>
+            <input type="text" id="smsSearchInput" class="comms-mini-search" placeholder="🔍 Search text or sender..."
+              oninput="filterSmsText(this.value)" />
+          </div>
 
-      <!-- Call Logs KPI Metric Chips Bar -->
-      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px; margin-bottom:12px;">
-        <div style="background:#0F172A; border:1px solid #1E293B; border-radius:8px; padding:8px 14px; font-size:12px; color:#94A3B8;">
-          Total: <b id="kpiTotalCalls" style="color:#F8FAFC;">0</b>
-        </div>
-        <div style="background:#064E3B; border:1px solid #059669; border-radius:8px; padding:8px 14px; font-size:12px; color:#A7F3D0;">
-          📥 Incoming: <b id="kpiIncomingCalls" style="color:#34D399;">0</b>
-        </div>
-        <div style="background:#1E3A8A; border:1px solid #3B82F6; border-radius:8px; padding:8px 14px; font-size:12px; color:#BFDBFE;">
-          📤 Outgoing: <b id="kpiOutgoingCalls" style="color:#60A5FA;">0</b>
-        </div>
-        <div style="background:#7F1D1D; border:1px solid #DC2626; border-radius:8px; padding:8px 14px; font-size:12px; color:#FECACA;">
-          ❌ Missed: <b id="kpiMissedCalls" style="color:#F87171;">0</b>
-        </div>
-        <div style="background:#1F2937; border:1px solid #4B5563; border-radius:8px; padding:8px 14px; font-size:12px; color:#D1D5DB;">
-          🚫 Rejected: <b id="kpiRejectedCalls" style="color:#E5E7EB;">0</b>
-        </div>
-      </div>
+          <!-- Real-Time Incoming Alert Banner -->
+          <div id="newSmsAlertBanner"
+            style="display:none; padding:8px 12px; margin-bottom:8px; background:rgba(99, 102, 241, 0.18); border:1px solid #6366F1; border-radius:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="display:inline-block; width:8px; height:8px; background:#818CF8; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
+              <b style="color:#C7D2FE; font-size:11px; text-transform:uppercase;">⚡ NEW SMS:</b>
+              <span id="newSmsAlertText" style="color:#FFFFFF; font-size:11.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
+            </div>
+          </div>
 
-      <!-- Call Logs Scrollable Container -->
-      <div id="callLogsGrid" class="inbox-scroll-container">
-        <div class="empty-state">No call records loaded yet. Click "Sync from Phone" to fetch device call history!</div>
+          <!-- Messages Scrollable List -->
+          <div id="inboxListGrid" class="inbox-scroll-container">
+            <div class="empty-state" style="padding:20px 10px;">No messages yet. Tap "Sync" to fetch inbox.</div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Call History Panel -->
+        <div class="comms-card-panel" id="callLogPanel">
+          <div class="comms-panel-header">
+            <div class="comms-panel-title">
+              <span>📞 Call History</span>
+              <span id="callLogCountHeader" style="color:#34D399; font-weight:700;">0</span>
+              <span class="live-badge" id="callWsBadge"
+                style="display:inline-flex; background:rgba(16, 185, 129, 0.15); border-color:#10B981; color:#34D399; font-size:9.5px; padding:1px 6px;">
+                <span class="live-radar-dot" style="background:#10B981; width:6px; height:6px;"></span>
+                <span>WS LIVE</span>
+              </span>
+              <span class="live-stat-pill" id="callStatPill" style="font-size:10px; padding:1px 6px;">⏱️ <span id="callTotalTalkTime">0s</span></span>
+            </div>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button class="comms-btn-action" style="background:linear-gradient(135deg, #059669, #047857); border-color:#10B981; color:#FFF;"
+                onclick="sendCmd('sync_calls')">🔄 Sync</button>
+              <button class="comms-btn-action" onclick="clearServerCallLogs()">🧹 Clear</button>
+              <button class="comms-btn-action" onclick="loadCallLogs()">🔄 Refresh</button>
+            </div>
+          </div>
+
+          <!-- Compact Filter & Search Toolbar -->
+          <div class="comms-toolbar">
+            <div class="comms-filter-group">
+              <button class="comms-filter-btn active" id="callFilterAll" onclick="filterCallType('all')">All</button>
+              <button class="comms-filter-btn" id="callFilterIncoming" onclick="filterCallType('incoming')">📥 In</button>
+              <button class="comms-filter-btn" id="callFilterOutgoing" onclick="filterCallType('outgoing')">📤 Out</button>
+              <button class="comms-filter-btn" id="callFilterMissed" onclick="filterCallType('missed')">❌ Miss</button>
+              <button class="comms-filter-btn" id="callFilterRejected" onclick="filterCallType('rejected')">🚫 Rej</button>
+            </div>
+            <input type="text" id="callSearchInput" class="comms-mini-search" placeholder="🔍 Search caller or number..."
+              oninput="filterCallText(this.value)" />
+          </div>
+
+          <!-- Real-Time Incoming Call Alert Banner -->
+          <div id="newCallAlertBanner"
+            style="display:none; padding:8px 12px; margin-bottom:8px; background:rgba(16, 185, 129, 0.18); border:1px solid #10B981; border-radius:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="display:inline-block; width:8px; height:8px; background:#34D399; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
+              <b id="newCallAlertTitle" style="color:#A7F3D0; font-size:11px; text-transform:uppercase;">⚡ LIVE CALL:</b>
+              <span id="newCallAlertText" style="color:#FFFFFF; font-size:11.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
+            </div>
+          </div>
+
+          <!-- Inline Call KPI Metrics -->
+          <div class="call-kpi-bar">
+            <div class="call-kpi-chip">Total: <b id="kpiTotalCalls">0</b></div>
+            <div class="call-kpi-chip">📥 In: <b id="kpiIncomingCalls" style="color:#34D399;">0</b></div>
+            <div class="call-kpi-chip">📤 Out: <b id="kpiOutgoingCalls" style="color:#60A5FA;">0</b></div>
+            <div class="call-kpi-chip">❌ Missed: <b id="kpiMissedCalls" style="color:#F87171;">0</b></div>
+            <div class="call-kpi-chip">🚫 Rej: <b id="kpiRejectedCalls" style="color:#CBD5E1;">0</b></div>
+          </div>
+
+          <!-- Call Logs Scrollable List -->
+          <div id="callLogsGrid" class="inbox-scroll-container">
+            <div class="empty-state" style="padding:20px 10px;">No calls yet. Tap "Sync" to fetch call history.</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -3637,6 +3888,7 @@
     function renderInbox() {
       const grid = document.getElementById('inboxListGrid');
       const countHeader = document.getElementById('inboxCountHeader');
+      const tabCount = document.getElementById('inboxTabCount');
       if (!grid) return;
 
       let filtered = globalInboxMessages;
@@ -3656,12 +3908,11 @@
         );
       }
 
-      if (countHeader) {
-        countHeader.innerText = filtered.length;
-      }
+      if (countHeader) countHeader.innerText = filtered.length;
+      if (tabCount) tabCount.innerText = filtered.length;
 
       if (filtered.length === 0) {
-        grid.innerHTML = '<div class="empty-state">No matching SMS messages found. Click "Sync from Phone" to fetch real-time messages!</div>';
+        grid.innerHTML = '<div class="empty-state" style="padding:20px 10px;">No matching SMS messages found. Click "Sync" to fetch device inbox!</div>';
         return;
       }
 
@@ -3672,32 +3923,58 @@
         const timeStr = msg.ts ? new Date(msg.ts).toLocaleString() : 'Recent';
         const relTime = formatRelativeTime(msg.ts);
         const typeClass = (msg.type === 'sms_received') ? 'sms-badge-received' : ((msg.type === 'sms_sent') ? 'sms-badge-sent' : 'sms-badge-inbox');
-        const typeLabel = (msg.type === 'sms_received') ? '📥 Incoming SMS' : ((msg.type === 'sms_sent') ? '📤 Sent SMS' : '📬 Inbox');
+        const typeLabel = (msg.type === 'sms_received') ? '📥 In' : ((msg.type === 'sms_sent') ? '📤 Out' : '📬 Inbox');
         const senderInitial = (msg.sender && msg.sender.length > 0) ? msg.sender.replace(/[^a-zA-Z0-9]/g, '').slice(-2).toUpperCase() : 'SMS';
         const escapedBody = escapeHtml(msg.body || '');
 
-        html += `<div class="sms-card ${isNew ? 'new-arrival' : ''}" id="sms_${msg.id || i}">`;
-        html += `  <div class="sms-header">`;
-        html += `    <div class="sms-sender-wrap">`;
-        html += `      <div class="sms-sender-avatar">${senderInitial || '💬'}</div>`;
-        html += `      <div>`;
-        html += `        <div class="sms-sender-name">${escapeHtml(msg.sender || 'Unknown Sender')}</div>`;
-        html += `        <div class="sms-time">📅 ${timeStr} • <span style="color:#60A5FA;">${relTime}</span></div>`;
+        html += `<div class="sms-compact-item ${isNew ? 'new-arrival' : ''}" id="sms_${msg.id || i}" onclick="toggleSmsExpand('${msg.id || i}')" title="Click to expand/collapse message">`;
+        html += `  <div class="sms-compact-avatar">${senderInitial || '💬'}</div>`;
+        html += `  <div class="sms-compact-content">`;
+        html += `    <div class="sms-compact-top">`;
+        html += `      <span class="sms-compact-sender">${escapeHtml(msg.sender || 'Unknown Sender')}</span>`;
+        html += `      <div class="sms-compact-meta">`;
+        if (msg.deviceId) {
+          html += `        <span class="device-chip-mini">📱 ${escapeHtml(msg.deviceId)}</span>`;
+        }
+        html += `        <span class="sms-compact-badge ${typeClass}">${typeLabel}</span>`;
+        html += `        <span title="${timeStr}">${relTime || timeStr}</span>`;
+        html += `        <button class="sms-compact-copy-btn" onclick="event.stopPropagation(); copySmsText('${encodeURIComponent(msg.body || '')}')" title="Copy Message Text">📋</button>`;
         html += `      </div>`;
         html += `    </div>`;
-        html += `    <div style="display:flex; align-items:center; gap:6px;">`;
-        if (msg.deviceId) {
-          html += `      <span class="device-chip" style="margin-bottom:0;">📱 ${escapeHtml(msg.deviceId)}</span>`;
-        }
-        html += `      <span class="sms-badge-type ${typeClass}">${typeLabel}</span>`;
-        html += `      <button class="sms-copy-btn" onclick="copySmsText('${encodeURIComponent(msg.body || '')}')" title="Copy Message Text">📋 Copy</button>`;
-        html += `    </div>`;
+        html += `    <div class="sms-compact-body" id="smsBody_${msg.id || i}">${escapedBody}</div>`;
         html += `  </div>`;
-        html += `  <div class="sms-body-box">${escapedBody}</div>`;
         html += `</div>`;
       }
 
       grid.innerHTML = html;
+    }
+
+    function toggleSmsExpand(id) {
+      const el = document.getElementById('smsBody_' + id);
+      if (el) el.classList.toggle('expanded');
+    }
+
+    function switchCommsView(mode) {
+      const grid = document.getElementById('commsGridLayout');
+      const btnSplit = document.getElementById('tabCommsSplit');
+      const btnSms = document.getElementById('tabCommsSms');
+      const btnCalls = document.getElementById('tabCommsCalls');
+      if (!grid) return;
+
+      btnSplit?.classList.remove('active');
+      btnSms?.classList.remove('active');
+      btnCalls?.classList.remove('active');
+      grid.classList.remove('view-sms', 'view-calls');
+
+      if (mode === 'sms') {
+        grid.classList.add('view-sms');
+        btnSms?.classList.add('active');
+      } else if (mode === 'calls') {
+        grid.classList.add('view-calls');
+        btnCalls?.classList.add('active');
+      } else {
+        btnSplit?.classList.add('active');
+      }
     }
 
     function filterSmsType(type) {
@@ -3933,15 +4210,15 @@
         );
       }
 
-      if (countHeader) {
-        countHeader.innerText = filtered.length;
-      }
+      if (countHeader) countHeader.innerText = filtered.length;
+      const tabCount = document.getElementById('callsTabCount');
+      if (tabCount) tabCount.innerText = filtered.length;
 
       if (filtered.length === 0) {
         if (permissionGranted === false) {
-          grid.innerHTML = '<div class="empty-state" style="color:#FCA5A5; border-color:#EF4444; background:rgba(239, 68, 68, 0.1);">⚠️ Call Log permission is NOT granted on the phone.<br><span style="font-size:11.5px; color:#E2E8F0;">Please open Phone Settings ➔ Apps ➔ SilentSnap ➔ Permissions ➔ Call Logs ➔ <b>Allow</b>, then click "Sync from Phone" again.</span></div>';
+          grid.innerHTML = '<div class="empty-state" style="padding:20px 10px; color:#FCA5A5; border-color:#EF4444; background:rgba(239, 68, 68, 0.1);">⚠️ Call Log permission is NOT granted on the phone.<br><span style="font-size:11px; color:#E2E8F0;">Allow in Phone Settings ➔ Apps ➔ SilentSnap ➔ Permissions ➔ Call Logs, then click "Sync".</span></div>';
         } else {
-          grid.innerHTML = '<div class="empty-state">No matching call records found. Click "Sync from Phone" to fetch device call history!</div>';
+          grid.innerHTML = '<div class="empty-state" style="padding:20px 10px;">No matching call records found. Click "Sync" to fetch call history!</div>';
         }
         return;
       }
@@ -3955,49 +4232,52 @@
 
         let typeClass = 'call-badge-incoming';
         let typeIcon = '📥';
-        let typeLabel = 'Incoming Call';
+        let typeLabel = 'In';
 
         if (call.type === 'outgoing') {
           typeClass = 'call-badge-outgoing';
           typeIcon = '📤';
-          typeLabel = 'Outgoing Call';
+          typeLabel = 'Out';
         } else if (call.type === 'missed') {
           typeClass = 'call-badge-missed';
           typeIcon = '❌';
-          typeLabel = 'Missed Call';
+          typeLabel = 'Missed';
         } else if (call.type === 'rejected') {
           typeClass = 'call-badge-rejected';
           typeIcon = '🚫';
-          typeLabel = 'Rejected Call';
+          typeLabel = 'Rejected';
         } else if (call.type === 'blocked') {
           typeClass = 'call-badge-rejected';
           typeIcon = '⛔';
-          typeLabel = 'Blocked Call';
+          typeLabel = 'Blocked';
         } else if (call.type === 'voicemail') {
           typeClass = 'call-badge-outgoing';
           typeIcon = '📼';
-          typeLabel = 'Voicemail';
+          typeLabel = 'Voice';
         }
 
         const callerName = (call.name && call.name !== 'Unknown') ? escapeHtml(call.name) : 'Unknown Caller';
         const rawNumber = call.number || 'Unknown';
         const escapedNumber = escapeHtml(rawNumber);
-        const avatarLetter = (callerName !== 'Unknown Caller') ? callerName.charAt(0).toUpperCase() : '📞';
 
-        html += `<div class="call-card ${isNew ? 'new-arrival' : ''}" id="call_${call.id || i}">`;
-        html += `  <div class="call-header">`;
-        html += `    <div class="call-caller-wrap">`;
-        html += `      <div class="call-avatar ${typeClass}">${avatarLetter}</div>`;
-        html += `      <div>`;
-        html += `        <div class="call-caller-name">${callerName}</div>`;
-        html += `        <div class="call-number"><a href="tel:${escapedNumber}" class="call-number-link">📞 ${escapedNumber}</a> • 📅 ${timeStr} • <span style="color:#60A5FA;">${relTime}</span></div>`;
+        html += `<div class="call-compact-item ${isNew ? 'new-arrival' : ''}" id="call_${call.id || i}">`;
+        html += `  <div class="call-compact-icon ${typeClass}">${typeIcon}</div>`;
+        html += `  <div class="call-compact-content">`;
+        html += `    <div class="call-compact-primary">`;
+        html += `      <div class="call-compact-caller">`;
+        html += `        <span>${callerName}</span>`;
+        html += `        <span class="call-badge-type ${typeClass}">${typeLabel}</span>`;
+        html += `      </div>`;
+        html += `      <div class="call-compact-sub">`;
+        html += `        <a href="tel:${escapedNumber}">📞 ${escapedNumber}</a>`;
+        html += `        <span>•</span>`;
+        html += `        <span title="${timeStr}">${relTime || timeStr}</span>`;
+        if (call.deviceId) {
+          html += `        <span>•</span><span class="device-chip-mini">📱 ${escapeHtml(call.deviceId)}</span>`;
+        }
         html += `      </div>`;
         html += `    </div>`;
-        html += `    <div style="display:flex; align-items:center; gap:8px;">`;
-        if (call.deviceId) {
-          html += `      <span class="device-chip" style="margin-bottom:0;">📱 ${escapeHtml(call.deviceId)}</span>`;
-        }
-        html += `      <span class="call-badge-type ${typeClass}">${typeIcon} ${typeLabel}</span>`;
+        html += `    <div class="call-compact-secondary">`;
         html += `      <span class="call-duration-pill">⏱️ ${escapeHtml(call.formattedDuration || '0s')}</span>`;
         html += `    </div>`;
         html += `  </div>`;

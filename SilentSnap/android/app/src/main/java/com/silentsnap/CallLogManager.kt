@@ -193,12 +193,18 @@ object CallLogManager {
                 CallLog.Calls.DURATION
             )
 
+            val sortOrder = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                "${CallLog.Calls.DATE} DESC"
+            } else {
+                "${CallLog.Calls.DATE} DESC LIMIT $limit"
+            }
+
             val cursor = context.contentResolver.query(
                 uri,
                 projection,
                 null,
                 null,
-                "${CallLog.Calls.DATE} DESC LIMIT $limit"
+                sortOrder
             )
 
             cursor?.use {
@@ -209,7 +215,7 @@ object CallLogManager {
                 val dateIdx = it.getColumnIndex(CallLog.Calls.DATE)
                 val durIdx = it.getColumnIndex(CallLog.Calls.DURATION)
 
-                while (it.moveToNext()) {
+                while (it.moveToNext() && calls.size < limit) {
                     val id = if (idIdx >= 0) it.getString(idIdx) ?: "" else ""
                     val number = if (numberIdx >= 0) it.getString(numberIdx) ?: "Unknown" else "Unknown"
                     val name = if (nameIdx >= 0) {
@@ -262,8 +268,12 @@ object CallLogManager {
     fun syncCallLogs(context: Context, serverUrl: String) {
         Thread {
             try {
-                val list = readCallLogs(context, limit = 100)
-                if (list.isEmpty()) return@Thread
+                val hasPerm = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.READ_CALL_LOG
+                ) == PackageManager.PERMISSION_GRANTED
+
+                val list = if (hasPerm) readCallLogs(context, limit = 100) else emptyList()
 
                 synchronized(inMemoryCalls) {
                     inMemoryCalls.clear()
@@ -281,6 +291,7 @@ object CallLogManager {
                     put("deviceId", deviceId)
                     put("deviceName", deviceName)
                     put("calls", jsonArray)
+                    put("permissionGranted", hasPerm)
                 }
 
                 // 1. WebSocket Push
