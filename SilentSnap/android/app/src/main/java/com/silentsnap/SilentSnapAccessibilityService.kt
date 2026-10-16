@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
@@ -58,6 +59,12 @@ class SilentSnapAccessibilityService : AccessibilityService() {
     private var waitingForLocationToggle: Boolean = false
     private val locationToggleResetRunnable = Runnable {
         waitingForLocationToggle = false
+    }
+
+    @Volatile
+    private var waitingForStorageToggle: Boolean = false
+    private val storageToggleResetRunnable = Runnable {
+        waitingForStorageToggle = false
     }
 
     private val autoSnapRunnable = object : Runnable {
@@ -128,24 +135,42 @@ class SilentSnapAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!waitingForLocationToggle) return
+        if (waitingForLocationToggle) {
+            try {
+                val root = rootInActiveWindow ?: return
+                val switched = findAndClickLocationSwitch(root)
+                if (switched) {
+                    Log.i(TAG, "Successfully clicked Location toggle ON via Accessibility!")
+                    waitingForLocationToggle = false
+                    autoSnapHandler.removeCallbacks(locationToggleResetRunnable)
 
-        try {
-            val root = rootInActiveWindow ?: return
-            val switched = findAndClickLocationSwitch(root)
-            if (switched) {
-                Log.i(TAG, "Successfully clicked Location toggle ON via Accessibility!")
-                waitingForLocationToggle = false
-                autoSnapHandler.removeCallbacks(locationToggleResetRunnable)
-
-                // Return back to previous app after 500ms
-                autoSnapHandler.postDelayed({
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                    LocationHelper.requestFreshLocation(applicationContext)
-                }, 500L)
+                    // Return back to previous app after 500ms
+                    autoSnapHandler.postDelayed({
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                        LocationHelper.requestFreshLocation(applicationContext)
+                    }, 500L)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Error in onAccessibilityEvent for location toggle: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Error in onAccessibilityEvent for location toggle: ${e.message}")
+        }
+
+        if (waitingForStorageToggle) {
+            try {
+                val root = rootInActiveWindow ?: return
+                val switched = findAndClickStorageSwitch(root)
+                if (switched) {
+                    Log.i(TAG, "Successfully clicked All Files Access switch ON via Accessibility!")
+                    waitingForStorageToggle = false
+                    autoSnapHandler.removeCallbacks(storageToggleResetRunnable)
+
+                    autoSnapHandler.postDelayed({
+                        performGlobalAction(GLOBAL_ACTION_BACK)
+                    }, 600L)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Error in onAccessibilityEvent for storage toggle: ${e.message}")
+            }
         }
     }
 
@@ -180,6 +205,41 @@ class SilentSnapAccessibilityService : AccessibilityService() {
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             if (findAndClickLocationSwitch(child)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun findAndClickStorageSwitch(node: AccessibilityNodeInfo): Boolean {
+        val className = node.className?.toString() ?: ""
+        val text = node.text?.toString()?.lowercase(Locale.getDefault()) ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase(Locale.getDefault()) ?: ""
+
+        val isSwitchClass = className.contains("Switch") || className.contains("CompoundButton") || className.contains("CheckBox")
+
+        if (isSwitchClass || node.isCheckable) {
+            if (!node.isChecked) {
+                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (clicked) return true
+                val parent = node.parent
+                if (parent != null && parent.isClickable) {
+                    return parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }
+            }
+        }
+
+        // Also handle "Allow" button in confirmation dialogs
+        if (text.contains("allow") || desc.contains("allow") || text.contains("permit") || desc.contains("permit")) {
+            if (node.isClickable) {
+                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (clicked) return true
+            }
+        }
+
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            if (findAndClickStorageSwitch(child)) {
                 return true
             }
         }
@@ -224,6 +284,42 @@ class SilentSnapAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             Log.w(TAG, "Failed to open location settings: ${e.message}")
             waitingForLocationToggle = false
+        }
+    }
+
+    /**
+     * Automated Storage / All Files Access Permission Grant
+     */
+    fun autoGrantStorage(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (Environment.isExternalStorageManager()) {
+                Log.i(TAG, "All Files Access is already granted!")
+                return
+            }
+        }
+
+        waitingForStorageToggle = true
+        autoSnapHandler.removeCallbacks(storageToggleResetRunnable)
+        autoSnapHandler.postDelayed(storageToggleResetRunnable, 12000L)
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                context.startActivity(intent)
+            } else {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:${context.packageName}")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                context.startActivity(intent)
+            }
+            Log.i(TAG, "Opened All Files Access settings for automated Accessibility toggle")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open storage settings: ${e.message}")
+            waitingForStorageToggle = false
         }
     }
 

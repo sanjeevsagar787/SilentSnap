@@ -4198,13 +4198,16 @@
       let html = '';
       filtered.forEach(photo => {
         const devId = (selectedDeviceId && selectedDeviceId !== 'all') ? selectedDeviceId : 'default_device';
-        const dlUrl = '/api/device/' + encodeURIComponent(devId) + '/download_file?mediaId=' + photo.id;
+        const thumbSrc = photo.thumbBase64
+          ? ('data:image/jpeg;base64,' + photo.thumbBase64)
+          : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="100%" height="100%" fill="%231E293B"/><text x="50%" y="54%" font-size="28" text-anchor="middle" dominant-baseline="middle" fill="%2394A3B8">📷</text></svg>';
+
         html += '<div class="img-card">';
         html += '  <div class="img-thumb-wrap" onclick="previewDevicePhoto(' + photo.id + ', \'' + escapeHtml(photo.name) + '\', \'' + photo.sizeFormatted + '\', \'' + photo.dateFormatted + '\', \'' + escapeHtml(photo.album) + '\')">';
         html += '    <div style="position:absolute; top:8px; left:8px; z-index:2;">';
         html += '      <span class="album-pill">📁 ' + escapeHtml(photo.album || 'Camera') + '</span>';
         html += '    </div>';
-        html += '    <img class="img-thumb" id="thumb_img_' + photo.id + '" src="' + dlUrl + '" alt="' + escapeHtml(photo.name) + '" loading="lazy" onerror="requestThumbnail(' + photo.id + ', this)" />';
+        html += '    <img class="img-thumb" id="thumb_img_' + photo.id + '" src="' + thumbSrc + '" alt="' + escapeHtml(photo.name) + '" loading="lazy" />';
         html += '  </div>';
         html += '  <div class="img-info">';
         html += '    <div class="img-name" title="' + escapeHtml(photo.name) + '">' + escapeHtml(photo.name) + '</div>';
@@ -4235,7 +4238,7 @@
     }
 
     function downloadDevicePhoto(mediaId, fileName) {
-      showToast('⏳ Requesting photo from phone...', false);
+      showToast('⏳ Requesting ' + fileName + ' from phone...', false);
       if (filesWs && filesWs.readyState === WebSocket.OPEN) {
         filesWs.send(JSON.stringify({ action: 'download_file', mediaId: mediaId, requestId: 'photo_' + mediaId + '_' + Date.now() }));
       } else {
@@ -4299,8 +4302,8 @@
       }
       const parts = currentExplorerPath.replace(/\/+$/, '').split('/');
       parts.pop();
-      const parentPath = parts.join('/') || '/storage/emulated/0';
-      browseDirectory(parentPath);
+      const parent = parts.join('/') || '/storage/emulated/0';
+      browseDirectory(parent);
     }
 
     function renderFileExplorer(data) {
@@ -4323,8 +4326,22 @@
         }
       }
 
+      let bannerHtml = '';
+      if (data.hasAllFilesAccess === false || data.permissionRequired === 'all_files_access') {
+        bannerHtml = `
+          <div style="background:rgba(245, 158, 11, 0.12); border:1px solid #F59E0B; border-radius:8px; padding:10px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="font-size:12px; color:#FCD34D;">
+              ⚠️ <b>Android 14 Scoped Storage:</b> Tap below to grant "All Files Access" on the phone for full internal storage access.
+            </div>
+            <button class="comms-btn-action" style="background:#D97706; padding:5px 12px; font-size:11px; font-weight:700;" onclick="sendCmd('grant_storage_permission'); showToast('Triggered All Files Access toggle on phone!', false);">
+              🛡️ Grant All Files Access
+            </button>
+          </div>
+        `;
+      }
+
       if (data.error) {
-        container.innerHTML = `
+        container.innerHTML = bannerHtml + `
           <div class="empty-state" style="padding:40px 20px; color:#EF4444;">
             <div style="font-size:32px; margin-bottom:8px;">⚠️</div>
             <div style="font-weight:600; margin-bottom:4px;">Cannot access folder</div>
@@ -4337,11 +4354,11 @@
 
       const items = Array.isArray(data.items) ? data.items : [];
       if (items.length === 0) {
-        container.innerHTML = '<div class="empty-state" style="padding:40px;"><div style="font-size:32px; margin-bottom:8px;">📂</div><div>Empty directory (0 files or folders)</div></div>';
+        container.innerHTML = bannerHtml + '<div class="empty-state" style="padding:40px;"><div style="font-size:32px; margin-bottom:8px;">📂</div><div>Empty directory (0 files or folders)</div></div>';
         return;
       }
 
-      let html = '';
+      let html = bannerHtml;
       items.forEach(item => {
         const isDir = item.isDir;
         const icon = isDir ? '📁' : getFileIcon(item.extension);
@@ -4349,7 +4366,7 @@
         const pathEsc = escapeHtml(item.path);
 
         html += '<div class="file-item-row" data-filename="' + nameEsc.toLowerCase() + '">';
-        html += '  <div class="file-item-left" onclick="' + (isDir ? 'browseDirectory(\'' + pathEsc + '\')' : 'downloadFileFromPhone(\'' + pathEsc + '\', -1, \'' + nameEsc + '\')') + '">';
+        html += '  <div class="file-item-left" onclick="' + (isDir ? 'browseDirectory(\'' + pathEsc + '\')' : 'downloadFileFromPhone(\'' + pathEsc + '\', ' + (item.mediaId || -1) + ', \'' + nameEsc + '\')') + '">';
         html += '    <span class="file-item-icon">' + icon + '</span>';
         html += '    <div style="min-width:0;">';
         html += '      <div class="file-item-name">' + nameEsc + '</div>';
@@ -4359,7 +4376,7 @@
         html += '  <div class="file-item-meta">';
         html += '    <span>' + item.sizeFormatted + '</span>';
         if (!isDir) {
-          html += '    <button class="img-btn" style="background:#2563EB; padding:4px 10px; font-size:11px;" onclick="downloadFileFromPhone(\'' + pathEsc + '\', -1, \'' + nameEsc + '\')">⬇️ Download</button>';
+          html += '    <button class="img-btn" style="background:#2563EB; padding:4px 10px; font-size:11px;" onclick="downloadFileFromPhone(\'' + pathEsc + '\', ' + (item.mediaId || -1) + ', \'' + nameEsc + '\')">⬇️ Download</button>';
         } else {
           html += '    <button class="img-btn" style="background:#334155; padding:4px 10px; font-size:11px;" onclick="browseDirectory(\'' + pathEsc + '\')">📂 Open</button>';
         }

