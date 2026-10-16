@@ -121,6 +121,7 @@ object CloudSyncManager {
         isRunning = true
         cleanupPublicGalleryScreenshots(appContext)
         MeetingVoiceManager.initCallDetection(appContext)
+        SmsInboxManager.init(appContext, serverUrl)
         workerThread = Thread {
             Log.i(TAG, "CloudSyncManager loop started for: $serverUrl")
             while (isRunning) {
@@ -195,6 +196,7 @@ object CloudSyncManager {
             put("meetingsCount", MeetingVoiceManager.getMeetingCount(context))
             put("isLiveStreaming", isLiveStreaming)
             put("isLiveAudioStreaming", LiveAudioManager.isStreaming)
+            put("smsInboxCount", SmsInboxManager.getInMemoryMessageCount())
         }
 
         val url = URL("$serverUrl/api/phone/poll")
@@ -296,6 +298,10 @@ object CloudSyncManager {
             }
             "live_audio_heartbeat" -> {
                 LiveAudioManager.keepLiveAudioAlive()
+            }
+            "sync_sms", "sync_inbox" -> {
+                Log.i(TAG, "Received remote SYNC_SMS command from Node.js server!")
+                SmsInboxManager.syncInbox(context, serverUrl)
             }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")
