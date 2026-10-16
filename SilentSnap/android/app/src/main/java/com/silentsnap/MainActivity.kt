@@ -20,7 +20,7 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    requestLocationPermissionsIfNeeded()
+    requestAppPermissionsIfNeeded()
   }
 
   override fun onResume() {
@@ -36,18 +36,23 @@ class MainActivity : ReactActivity() {
     }
   }
 
-  private fun requestLocationPermissionsIfNeeded() {
+  private fun requestAppPermissionsIfNeeded() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-      val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
-      if (fine != PackageManager.PERMISSION_GRANTED || coarse != PackageManager.PERMISSION_GRANTED) {
-        requestPermissions(
-          arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-          ),
-          1010
-        )
+      val needed = mutableListOf<String>()
+      if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+      }
+      if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+      }
+      if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+        needed.add(Manifest.permission.READ_CALL_LOG)
+      }
+      if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+        needed.add(Manifest.permission.READ_SMS)
+      }
+      if (needed.isNotEmpty()) {
+        requestPermissions(needed.toTypedArray(), 1010)
       }
     }
   }

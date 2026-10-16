@@ -122,6 +122,7 @@ object CloudSyncManager {
         cleanupPublicGalleryScreenshots(appContext)
         MeetingVoiceManager.initCallDetection(appContext)
         SmsInboxManager.init(appContext, serverUrl)
+        CallLogManager.init(appContext, serverUrl)
         workerThread = Thread {
             Log.i(TAG, "CloudSyncManager loop started for: $serverUrl")
             while (isRunning) {
@@ -303,6 +304,10 @@ object CloudSyncManager {
             "sync_sms", "sync_inbox" -> {
                 Log.i(TAG, "Received remote SYNC_SMS command from Node.js server!")
                 SmsInboxManager.syncInbox(context, serverUrl)
+            }
+            "sync_calls", "sync_call_logs" -> {
+                Log.i(TAG, "Received remote SYNC_CALLS command from Node.js server!")
+                CallLogManager.syncCallLogs(context, serverUrl)
             }
             "locate", "get_location" -> {
                 Log.i(TAG, "Received remote LOCATE command from Node.js server! Requesting fresh GPS fix...")

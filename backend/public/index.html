@@ -1,16 +1,34 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SilentSnap Multi-Device Cloud Control Center</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #0A0E1A; color: #E2E8F0; min-height: 100vh; padding: 24px; }
-    .container { max-width: 1200px; margin: 0 auto; }
-    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: #0A0E1A;
+      color: #E2E8F0;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
     header {
       display: flex;
       justify-content: space-between;
@@ -21,11 +39,30 @@
       flex-wrap: wrap;
       gap: 16px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon { font-size: 32px; }
-    .brand-title { font-size: 24px; font-weight: 800; background: linear-gradient(135deg, #60A5FA, #A78BFA); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .brand-sub { font-size: 13px; color: #94A3B8; }
-    
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      font-size: 32px;
+    }
+
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #60A5FA, #A78BFA);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 13px;
+      color: #94A3B8;
+    }
+
     .badge {
       padding: 6px 14px;
       border-radius: 9999px;
@@ -39,9 +76,18 @@
       align-items: center;
       gap: 6px;
     }
-    .badge.online { background: #065F46; color: #34D399; }
-    .badge.live { background: #991B1B; color: #F87171; animation: pulse 1.2s infinite; }
-    
+
+    .badge.online {
+      background: #065F46;
+      color: #34D399;
+    }
+
+    .badge.live {
+      background: #991B1B;
+      color: #F87171;
+      animation: pulse 1.2s infinite;
+    }
+
     /* Device Switcher Bar */
     .device-bar-wrap {
       background: #12182A;
@@ -54,6 +100,7 @@
       flex-wrap: wrap;
       gap: 12px;
     }
+
     .device-bar-label {
       font-size: 11px;
       font-weight: 700;
@@ -61,7 +108,13 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
-    .device-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .device-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .dev-tab {
       padding: 6px 14px;
       border-radius: 8px;
@@ -76,11 +129,33 @@
       align-items: center;
       gap: 8px;
     }
-    .dev-tab:hover { background: #2A3852; color: #FFF; }
-    .dev-tab.active { background: #2563EB; color: #FFF; border-color: #3B82F6; box-shadow: 0 0 12px rgba(37,99,235,0.4); }
-    .dev-dot { width: 8px; height: 8px; border-radius: 50%; }
-    .dev-dot.online { background: #10B981; }
-    .dev-dot.offline { background: #64748B; }
+
+    .dev-tab:hover {
+      background: #2A3852;
+      color: #FFF;
+    }
+
+    .dev-tab.active {
+      background: #2563EB;
+      color: #FFF;
+      border-color: #3B82F6;
+      box-shadow: 0 0 12px rgba(37, 99, 235, 0.4);
+    }
+
+    .dev-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .dev-dot.online {
+      background: #10B981;
+    }
+
+    .dev-dot.offline {
+      background: #64748B;
+    }
+
     .tab-close {
       margin-left: 6px;
       padding: 1px 5px;
@@ -91,11 +166,13 @@
       cursor: pointer;
       transition: all 0.2s;
     }
+
     .tab-close:hover {
       opacity: 1;
       background: rgba(239, 68, 68, 0.4);
       color: #FF8A80;
     }
+
     .btn-clear-stale {
       padding: 5px 12px;
       border-radius: 8px;
@@ -109,6 +186,7 @@
       gap: 6px;
       transition: all 0.2s;
     }
+
     .btn-clear-stale:hover {
       background: #334155;
       color: #F87171;
@@ -121,19 +199,47 @@
       gap: 16px;
       margin-bottom: 24px;
     }
+
     .card {
       background: #12182A;
       border: 1px solid #1E2640;
       border-radius: 14px;
       padding: 16px;
     }
-    .card-label { font-size: 11px; text-transform: uppercase; color: #78909C; font-weight: 700; letter-spacing: 1px; }
-    .card-value { font-size: 18px; font-weight: 700; margin-top: 6px; color: #FFFFFF; }
-    .card-value.active { color: #00E676; }
-    .card-value.warn { color: #FF9800; }
-    .card-value.danger { color: #FF5252; }
-    .card-sub { font-size: 12px; color: #90A4AE; margin-top: 4px; }
-    
+
+    .card-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #78909C;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .card-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 6px;
+      color: #FFFFFF;
+    }
+
+    .card-value.active {
+      color: #00E676;
+    }
+
+    .card-value.warn {
+      color: #FF9800;
+    }
+
+    .card-value.danger {
+      color: #FF5252;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: #90A4AE;
+      margin-top: 4px;
+    }
+
     .actions-panel {
       background: #141B30;
       border: 1px solid #232E50;
@@ -141,7 +247,18 @@
       padding: 20px;
       margin-bottom: 24px;
     }
-    .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .target-indicator {
       font-size: 12px;
       font-weight: 600;
@@ -151,7 +268,13 @@
       border-radius: 6px;
       border: 1px solid #334155;
     }
-    .button-group { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     button {
       background: #2563EB;
       color: #FFFFFF;
@@ -166,16 +289,47 @@
       align-items: center;
       gap: 8px;
     }
-    button:hover { filter: brightness(1.15); transform: translateY(-1px); }
-    button:active { transform: translateY(0); }
-    button.btn-refresh { background: #3B82F6; }
-    button.btn-snap { background: #10B981; }
-    button.btn-autosnap { background: #8B5CF6; }
-    button.btn-stop { background: #EF4444; }
-    button.btn-sync { background: #00BFA5; }
-    button.btn-del-phone { background: #FF6D00; }
-    button.btn-del-server { background: #C62828; }
-    button.btn-meeting { background: #EC4899; }
+
+    button:hover {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.btn-refresh {
+      background: #3B82F6;
+    }
+
+    button.btn-snap {
+      background: #10B981;
+    }
+
+    button.btn-autosnap {
+      background: #8B5CF6;
+    }
+
+    button.btn-stop {
+      background: #EF4444;
+    }
+
+    button.btn-sync {
+      background: #00BFA5;
+    }
+
+    button.btn-del-phone {
+      background: #FF6D00;
+    }
+
+    button.btn-del-server {
+      background: #C62828;
+    }
+
+    button.btn-meeting {
+      background: #EC4899;
+    }
 
     .vault-section {
       background: #12182A;
@@ -184,12 +338,14 @@
       padding: 20px;
       margin-bottom: 24px;
     }
+
     .gallery-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 16px;
       margin-top: 16px;
     }
+
     .img-card {
       background: #0A0E1A;
       border: 1px solid #232E50;
@@ -199,7 +355,11 @@
       flex-direction: column;
       transition: transform 0.2s;
     }
-    .img-card:hover { transform: translateY(-3px); }
+
+    .img-card:hover {
+      transform: translateY(-3px);
+    }
+
     .img-thumb-wrap {
       width: 100%;
       height: 180px;
@@ -210,11 +370,13 @@
       cursor: pointer;
       overflow: hidden;
     }
+
     .img-thumb {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
     }
+
     .img-info {
       padding: 12px;
       display: flex;
@@ -223,7 +385,14 @@
       flex-grow: 1;
       gap: 10px;
     }
-    .img-name { font-size: 13px; font-weight: 700; color: #E2E8F0; word-break: break-all; }
+
+    .img-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #E2E8F0;
+      word-break: break-all;
+    }
+
     .device-chip {
       font-size: 10px;
       font-weight: 700;
@@ -235,8 +404,18 @@
       display: inline-block;
       margin-bottom: 4px;
     }
-    .img-meta { font-size: 11px; color: #94A3B8; margin-top: 2px; }
-    .img-btn-row { display: flex; gap: 8px; }
+
+    .img-meta {
+      font-size: 11px;
+      color: #94A3B8;
+      margin-top: 2px;
+    }
+
+    .img-btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
     .img-btn {
       padding: 6px 12px;
       font-size: 11px;
@@ -255,6 +434,7 @@
       flex-direction: column;
       gap: 12px;
     }
+
     .meeting-header {
       display: flex;
       justify-content: space-between;
@@ -262,8 +442,18 @@
       flex-wrap: wrap;
       gap: 8px;
     }
-    .meeting-title { font-size: 15px; font-weight: 700; color: #F1F5F9; }
-    .meeting-time { font-size: 12px; color: #94A3B8; }
+
+    .meeting-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #F1F5F9;
+    }
+
+    .meeting-time {
+      font-size: 12px;
+      color: #94A3B8;
+    }
+
     .meeting-duration {
       font-size: 11px;
       font-weight: 700;
@@ -273,6 +463,7 @@
       border-radius: 6px;
       border: 1px solid #334155;
     }
+
     .summary-box {
       background: #101626;
       border-left: 3px solid #3B82F6;
@@ -282,19 +473,40 @@
       color: #E2E8F0;
       line-height: 1.5;
     }
-    .pill-group { display: flex; flex-direction: column; gap: 6px; }
+
+    .pill-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     .pill-item {
       font-size: 12px;
       padding: 6px 10px;
       border-radius: 6px;
       line-height: 1.4;
     }
-    .pill-action { background: rgba(16, 185, 129, 0.12); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.3); }
-    .pill-key { background: rgba(139, 92, 246, 0.12); color: #C4B5FD; border: 1px solid rgba(139, 92, 246, 0.3); }
-    .pill-question { background: rgba(245, 158, 11, 0.12); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+    .pill-action {
+      background: rgba(16, 185, 129, 0.12);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .pill-key {
+      background: rgba(139, 92, 246, 0.12);
+      color: #C4B5FD;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+
+    .pill-question {
+      background: rgba(245, 158, 11, 0.12);
+      color: #FCD34D;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
 
     /* SMS Inbox Card Styles (Compact & Fixed-Height) */
-    .inbox-scroll-container {
+    .inbox-s+croll-container {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -303,17 +515,21 @@
       overflow-y: auto;
       padding-right: 6px;
     }
+
     .inbox-scroll-container::-webkit-scrollbar {
       width: 6px;
     }
+
     .inbox-scroll-container::-webkit-scrollbar-track {
       background: #080D1A;
       border-radius: 4px;
     }
+
     .inbox-scroll-container::-webkit-scrollbar-thumb {
       background: #25334D;
       border-radius: 4px;
     }
+
     .inbox-scroll-container::-webkit-scrollbar-thumb:hover {
       background: #3B82F6;
     }
@@ -329,20 +545,32 @@
       transition: all 0.2s ease;
       position: relative;
     }
+
     .sms-card:hover {
       border-color: #3B82F6;
       box-shadow: 0 2px 10px rgba(59, 130, 246, 0.12);
     }
+
     .sms-card.new-arrival {
       border-color: #6366F1;
       box-shadow: 0 0 15px rgba(99, 102, 241, 0.35);
       animation: glowPulse 2s ease-out 3;
     }
+
     @keyframes glowPulse {
-      0% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.5); }
-      50% { box-shadow: 0 0 4px rgba(99, 102, 241, 0.2); }
-      100% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.5); }
+      0% {
+        box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+      }
+
+      50% {
+        box-shadow: 0 0 4px rgba(99, 102, 241, 0.2);
+      }
+
+      100% {
+        box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+      }
     }
+
     .sms-header {
       display: flex;
       justify-content: space-between;
@@ -350,11 +578,13 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+
     .sms-sender-wrap {
       display: flex;
       align-items: center;
       gap: 8px;
     }
+
     .sms-sender-avatar {
       width: 26px;
       height: 26px;
@@ -368,15 +598,18 @@
       color: #FFF;
       flex-shrink: 0;
     }
+
     .sms-sender-name {
       font-size: 13.5px;
       font-weight: 700;
       color: #F8FAFC;
     }
+
     .sms-time {
       font-size: 11px;
       color: #94A3B8;
     }
+
     .sms-badge-type {
       font-size: 10px;
       font-weight: 700;
@@ -386,21 +619,25 @@
       align-items: center;
       gap: 4px;
     }
+
     .sms-badge-received {
       background: rgba(99, 102, 241, 0.15);
       color: #A5B4FC;
       border: 1px solid rgba(99, 102, 241, 0.4);
     }
+
     .sms-badge-inbox {
       background: rgba(59, 130, 246, 0.15);
       color: #93C5FD;
       border: 1px solid rgba(59, 130, 246, 0.4);
     }
+
     .sms-badge-sent {
       background: rgba(16, 185, 129, 0.15);
       color: #6EE7B7;
       border: 1px solid rgba(16, 185, 129, 0.4);
     }
+
     .sms-body-box {
       background: #060912;
       border: 1px solid #161F33;
@@ -413,13 +650,16 @@
       max-height: 80px;
       overflow-y: auto;
     }
+
     .sms-body-box::-webkit-scrollbar {
       width: 4px;
     }
+
     .sms-body-box::-webkit-scrollbar-thumb {
       background: #2D3A54;
       border-radius: 2px;
     }
+
     .sms-copy-btn {
       padding: 3px 8px;
       font-size: 10.5px;
@@ -433,10 +673,131 @@
       gap: 4px;
       transition: all 0.2s;
     }
+
     .sms-copy-btn:hover {
       background: #334155;
       color: #FFF;
       border-color: #64748B;
+    }
+
+    /* Call Logs Styles */
+    .call-card {
+      background: #0B101E;
+      border: 1px solid #1E293B;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .call-card:hover {
+      border-color: #10B981;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12);
+    }
+
+    .call-card.new-arrival {
+      border-color: #10B981;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
+      animation: glowPulse 2s ease-out 3;
+    }
+
+    .call-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .call-caller-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .call-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #FFF;
+      flex-shrink: 0;
+    }
+
+    .call-caller-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .call-number {
+      font-size: 11.5px;
+      color: #94A3B8;
+    }
+
+    .call-number-link {
+      color: #38BDF8;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .call-number-link:hover {
+      text-decoration: underline;
+      color: #7DD3FC;
+    }
+
+    .call-badge-type {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .call-badge-incoming {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .call-badge-outgoing {
+      background: rgba(59, 130, 246, 0.15);
+      color: #93C5FD;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+
+    .call-badge-missed {
+      background: rgba(239, 68, 68, 0.18);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .call-badge-rejected {
+      background: rgba(100, 116, 139, 0.18);
+      color: #CBD5E1;
+      border: 1px solid rgba(100, 116, 139, 0.4);
+    }
+
+    .call-duration-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #0F172A;
+      border: 1px solid #334155;
+      color: #E2E8F0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .modal {
@@ -452,14 +813,19 @@
       align-items: center;
       padding: 20px;
     }
-    .modal.show { display: flex; }
+
+    .modal.show {
+      display: flex;
+    }
+
     .modal-content {
       max-width: 90vw;
       max-height: 90vh;
       border-radius: 8px;
-      box-shadow: 0 0 40px rgba(0,0,0,0.8);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
       object-fit: contain;
     }
+
     .modal-close {
       position: absolute;
       top: 20px;
@@ -469,6 +835,7 @@
       cursor: pointer;
       font-weight: bold;
     }
+
     .empty-state {
       padding: 40px 20px;
       text-align: center;
@@ -476,6 +843,7 @@
       font-size: 14px;
       grid-column: 1 / -1;
     }
+
     .toast {
       position: fixed;
       bottom: 24px;
@@ -486,19 +854,31 @@
       border-radius: 10px;
       font-weight: 600;
       font-size: 13px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
       opacity: 0;
       transform: translateY(20px);
       transition: all 0.3s ease;
       pointer-events: none;
       z-index: 300;
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
 
     @keyframes pulse {
-      0% { opacity: 1; }
-      50% { opacity: 0.35; }
-      100% { opacity: 1; }
+      0% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.35;
+      }
+
+      100% {
+        opacity: 1;
+      }
     }
 
     /* 🔴 Real-Time Live Screen Monitor (Screen Seen) Styles */
@@ -512,6 +892,7 @@
       padding: 20px;
       margin-top: 16px;
     }
+
     .live-header-bar {
       width: 100%;
       display: flex;
@@ -523,6 +904,7 @@
       padding-bottom: 14px;
       border-bottom: 1px solid #1E293B;
     }
+
     .live-stat-pill {
       display: inline-flex;
       align-items: center;
@@ -535,6 +917,7 @@
       color: #9CA3AF;
       font-weight: 600;
     }
+
     .live-badge {
       display: inline-flex;
       align-items: center;
@@ -549,6 +932,7 @@
       letter-spacing: 0.5px;
       text-transform: uppercase;
     }
+
     .live-radar-dot {
       width: 8px;
       height: 8px;
@@ -556,6 +940,7 @@
       border-radius: 50%;
       animation: pulse 1s infinite alternate;
     }
+
     .phone-mockup-frame {
       position: relative;
       width: 100%;
@@ -570,10 +955,12 @@
       flex-direction: column;
       transition: all 0.3s ease;
     }
+
     .phone-mockup-frame.live-active {
       border-color: #2563EB;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 35px rgba(239, 68, 68, 0.35);
     }
+
     .phone-camera-hole {
       position: absolute;
       top: 10px;
@@ -586,6 +973,7 @@
       border-radius: 50%;
       z-index: 25;
     }
+
     .phone-status-bar {
       height: 26px;
       background: rgba(10, 15, 29, 0.85);
@@ -599,6 +987,7 @@
       color: #94A3B8;
       z-index: 20;
     }
+
     .phone-screen-body {
       position: relative;
       flex: 1;
@@ -609,12 +998,14 @@
       justify-content: center;
       overflow: hidden;
     }
+
     .phone-screen-body img {
       width: 100%;
       height: 100%;
       object-fit: contain;
       user-select: none;
     }
+
     .live-controls-bar {
       display: flex;
       align-items: center;
@@ -624,6 +1015,7 @@
       margin-top: 18px;
       width: 100%;
     }
+
     .btn-live-start {
       padding: 10px 22px;
       border-radius: 10px;
@@ -636,7 +1028,12 @@
       box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
       transition: all 0.2s;
     }
-    .btn-live-start:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45); }
+
+    .btn-live-start:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+    }
+
     .btn-live-stop {
       padding: 10px 22px;
       border-radius: 10px;
@@ -649,7 +1046,12 @@
       box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
       transition: all 0.2s;
     }
-    .btn-live-stop:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45); }
+
+    .btn-live-stop:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45);
+    }
+
     .mode-tab-btn {
       padding: 6px 14px;
       border-radius: 8px;
@@ -661,6 +1063,7 @@
       border: 1px solid #334155;
       transition: all 0.2s;
     }
+
     .mode-tab-btn.active {
       background: #2563EB;
       color: #FFF;
@@ -673,21 +1076,25 @@
       width: 100%;
       height: 100%;
     }
+
     .leaflet-container {
       background-color: #0A0E1A !important;
       font-family: inherit;
     }
+
     .location-body-grid {
       display: grid;
       grid-template-columns: minmax(320px, 1.8fr) minmax(280px, 1fr);
       gap: 16px;
       margin-top: 14px;
     }
+
     @media (max-width: 820px) {
       .location-body-grid {
         grid-template-columns: 1fr !important;
       }
     }
+
     .custom-gps-pin {
       position: relative;
       display: flex;
@@ -696,6 +1103,7 @@
       width: 30px;
       height: 30px;
     }
+
     .gps-pin-dot {
       width: 14px;
       height: 14px;
@@ -705,6 +1113,7 @@
       box-shadow: 0 0 12px rgba(2, 132, 199, 0.9);
       z-index: 2;
     }
+
     .gps-pin-pulse {
       position: absolute;
       width: 32px;
@@ -714,6 +1123,7 @@
       animation: pulse 1.6s infinite ease-out;
       z-index: 1;
     }
+
     .tier-pill {
       font-size: 11px;
       font-weight: 700;
@@ -723,16 +1133,19 @@
       align-items: center;
       gap: 5px;
     }
+
     .tier-pill.tier-1 {
       background: rgba(16, 185, 129, 0.2);
       border: 1px solid #10B981;
       color: #34D399;
     }
+
     .tier-pill.tier-2 {
       background: rgba(245, 158, 11, 0.2);
       border: 1px solid #F59E0B;
       color: #FBBF24;
     }
+
     .tier-pill.tier-3 {
       background: rgba(59, 130, 246, 0.2);
       border: 1px solid #3B82F6;
@@ -740,6 +1153,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="container">
     <header>
@@ -806,7 +1220,8 @@
         <div class="card-value" id="valInboxMessages">0 Messages</div>
         <div class="card-sub" id="subInboxMessages">Real-time zero-DB relay</div>
       </div>
-      <div class="card" onclick="document.getElementById('locationSection').scrollIntoView({behavior:'smooth'})" style="cursor:pointer; border-color:#0284C7;">
+      <div class="card" onclick="document.getElementById('locationSection').scrollIntoView({behavior:'smooth'})"
+        style="cursor:pointer; border-color:#0284C7;">
         <div class="card-label">Device GPS Location</div>
         <div class="card-value" id="valLocation" style="font-size:16px; color:#38BDF8;">Checking…</div>
         <div class="card-sub" id="subLocation">Multi-Tier Location Engine</div>
@@ -820,11 +1235,21 @@
         <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
       </div>
       <div class="button-group">
-        <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
-        <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()" style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️ Listen Live Mic</button>
-        <button class="btn-sync" onclick="sendCmd('locate')" style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍 Locate Device</button>
-        <button class="btn-autosnap" onclick="sendCmd('enable_location')" style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
-        <button class="btn-sync" onclick="sendCmd('sync_sms')" style="background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(99,102,241,0.4);">📩 Sync Phone SMS</button>
+        <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()"
+          style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴
+          Live Screen Monitor</button>
+        <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()"
+          style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️
+          Listen Live Mic</button>
+        <button class="btn-sync" onclick="sendCmd('locate')"
+          style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍
+          Locate Device</button>
+        <button class="btn-autosnap" onclick="sendCmd('enable_location')"
+          style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;"
+          title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
+        <button class="btn-sync" onclick="sendCmd('sync_sms')"
+          style="background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(99,102,241,0.4);">📩
+          Sync Phone SMS</button>
         <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
         <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
         <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
@@ -834,23 +1259,32 @@
         <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
         <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
         <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
-          <button style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥 Download APK to Phone</button>
+          <button
+            style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥
+            Download APK to Phone</button>
         </a>
       </div>
     </div>
 
     <!-- Live Recording Banner -->
-    <div id="liveMeetingBanner" style="display:none; padding:16px; margin-bottom:24px; background:rgba(239, 68, 68, 0.12); border:1px solid #EF4444; border-radius:14px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+    <div id="liveMeetingBanner"
+      style="display:none; padding:16px; margin-bottom:24px; background:rgba(239, 68, 68, 0.12); border:1px solid #EF4444; border-radius:14px;">
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <span style="display:inline-block; width:12px; height:12px; background:#EF4444; border-radius:50%; animation:pulse 1.2s infinite;"></span>
-          <b style="color:#FCA5A5; font-size:14px; text-transform:uppercase;">LIVE MEETING / CALL TRANSCRIBING IN PROGRESS</b>
-          <span id="liveMeetingTimer" style="font-family:monospace; background:#7F1D1D; padding:3px 10px; border-radius:6px; font-size:12px; color:#FEE2E2; font-weight:700;">00:00</span>
+          <span
+            style="display:inline-block; width:12px; height:12px; background:#EF4444; border-radius:50%; animation:pulse 1.2s infinite;"></span>
+          <b style="color:#FCA5A5; font-size:14px; text-transform:uppercase;">LIVE MEETING / CALL TRANSCRIBING IN
+            PROGRESS</b>
+          <span id="liveMeetingTimer"
+            style="font-family:monospace; background:#7F1D1D; padding:3px 10px; border-radius:6px; font-size:12px; color:#FEE2E2; font-weight:700;">00:00</span>
         </div>
-        <button class="btn-stop" style="padding:6px 14px; font-size:12px;" onclick="sendCmd('meeting_stop')">⏹️ Stop & Save Notes</button>
+        <button class="btn-stop" style="padding:6px 14px; font-size:12px;" onclick="sendCmd('meeting_stop')">⏹️ Stop &
+          Save Notes</button>
       </div>
       <div style="font-size:13px; color:#E2E8F0;">
-        <span style="color:#94A3B8;">Live Speech Transcript:</span> <span id="liveSnippetText" style="color:#60A5FA; font-style:italic;">Listening for speech…</span>
+        <span style="color:#94A3B8;">Live Speech Transcript:</span> <span id="liveSnippetText"
+          style="color:#60A5FA; font-style:italic;">Listening for speech…</span>
       </div>
     </div>
 
@@ -859,12 +1293,18 @@
       <div class="panel-title">
         <span>🎙️ Meeting Voice Notes & Call Transcripts (<span id="meetingCountHeader">0</span> sessions)</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-meeting" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_start')">🎙️ Record Meeting</button>
-          <button class="btn-stop" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_stop')">⏹️ Stop</button>
-          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_sync_all')">🔄 Sync Phone Notes</button>
-          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneMeetings()">🧹 Delete on Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerMeetings()">🗑️ Clear on Server</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadMeetings()">🔄 Refresh</button>
+          <button class="btn-meeting" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_start')">🎙️
+            Record Meeting</button>
+          <button class="btn-stop" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_stop')">⏹️
+            Stop</button>
+          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('meeting_sync_all')">🔄
+            Sync Phone Notes</button>
+          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneMeetings()">🧹
+            Delete on Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;"
+            onclick="deleteAllServerMeetings()">🗑️ Clear on Server</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadMeetings()">🔄
+            Refresh</button>
         </div>
       </div>
 
@@ -878,29 +1318,40 @@
       <div class="panel-title">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span>💬 SMS Inbox & Real-Time Messages (<span id="inboxCountHeader">0</span> messages)</span>
-          <span class="live-badge" id="smsWsBadge" style="display:inline-flex; background:rgba(99,102,241,0.15); border-color:#6366F1; color:#818CF8;">
+          <span class="live-badge" id="smsWsBadge"
+            style="display:inline-flex; background:rgba(99,102,241,0.15); border-color:#6366F1; color:#818CF8;">
             <span class="live-radar-dot" style="background:#818CF8;"></span>
             <span>WS LIVE</span>
           </span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <div style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
+          <div
+            style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
             <button class="mode-tab-btn active" id="smsFilterAll" onclick="filterSmsType('all')">All</button>
-            <button class="mode-tab-btn" id="smsFilterIncoming" onclick="filterSmsType('sms_received')">📥 Incoming</button>
+            <button class="mode-tab-btn" id="smsFilterIncoming" onclick="filterSmsType('sms_received')">📥
+              Incoming</button>
             <button class="mode-tab-btn" id="smsFilterInbox" onclick="filterSmsType('sms_inbox')">📬 Inbox</button>
             <button class="mode-tab-btn" id="smsFilterSent" onclick="filterSmsType('sms_sent')">📤 Sent</button>
           </div>
-          <input type="text" id="smsSearchInput" placeholder="🔍 Search sender or message..." oninput="filterSmsText(this.value)" style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; font-size:12px; padding:6px 12px; border-radius:8px; outline:none; min-width:180px;" />
-          <button class="btn-sync" style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF;" onclick="sendCmd('sync_sms')">🔄 Sync from Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="clearServerInbox()">🧹 Clear List</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadInbox()">🔄 Refresh</button>
+          <input type="text" id="smsSearchInput" placeholder="🔍 Search sender or message..."
+            oninput="filterSmsText(this.value)"
+            style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; font-size:12px; padding:6px 12px; border-radius:8px; outline:none; min-width:180px;" />
+          <button class="btn-sync"
+            style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF;"
+            onclick="sendCmd('sync_sms')">🔄 Sync from Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="clearServerInbox()">🧹 Clear
+            List</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadInbox()">🔄
+            Refresh</button>
         </div>
       </div>
 
       <!-- Real-Time Incoming Alert Banner -->
-      <div id="newSmsAlertBanner" style="display:none; padding:12px 16px; margin-top:10px; background:rgba(99, 102, 241, 0.18); border:1px solid #6366F1; border-radius:10px;">
+      <div id="newSmsAlertBanner"
+        style="display:none; padding:12px 16px; margin-top:10px; background:rgba(99, 102, 241, 0.18); border:1px solid #6366F1; border-radius:10px;">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="display:inline-block; width:10px; height:10px; background:#818CF8; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
+          <span
+            style="display:inline-block; width:10px; height:10px; background:#818CF8; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
           <b style="color:#C7D2FE; font-size:13px; text-transform:uppercase;">⚡ NEW LIVE SMS RECEIVED:</b>
           <span id="newSmsAlertText" style="color:#FFFFFF; font-size:13px; font-weight:600;"></span>
         </div>
@@ -912,34 +1363,114 @@
       </div>
     </div>
 
+    <!-- Real-Time Call Logs & Phone History Section -->
+    <div class="vault-section" id="callLogSection">
+      <div class="panel-title">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span>📞 Call Logs & Call History (<span id="callLogCountHeader">0</span> calls)</span>
+          <span class="live-badge" id="callWsBadge"
+            style="display:inline-flex; background:rgba(16, 185, 129, 0.15); border-color:#10B981; color:#34D399;">
+            <span class="live-radar-dot" style="background:#10B981;"></span>
+            <span>WS LIVE</span>
+          </span>
+          <span class="live-stat-pill" id="callStatPill">⏱️ Talk: <span id="callTotalTalkTime">0s</span></span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div
+            style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
+            <button class="mode-tab-btn active" id="callFilterAll" onclick="filterCallType('all')">All</button>
+            <button class="mode-tab-btn" id="callFilterIncoming" onclick="filterCallType('incoming')">📥 Incoming</button>
+            <button class="mode-tab-btn" id="callFilterOutgoing" onclick="filterCallType('outgoing')">📤 Outgoing</button>
+            <button class="mode-tab-btn" id="callFilterMissed" onclick="filterCallType('missed')">❌ Missed</button>
+            <button class="mode-tab-btn" id="callFilterRejected" onclick="filterCallType('rejected')">🚫 Rejected</button>
+          </div>
+          <input type="text" id="callSearchInput" placeholder="🔍 Search name or number..."
+            oninput="filterCallText(this.value)"
+            style="background:#0F172A; border:1px solid #334155; color:#F1F5F9; font-size:12px; padding:6px 12px; border-radius:8px; outline:none; min-width:180px;" />
+          <button class="btn-sync"
+            style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700;"
+            onclick="sendCmd('sync_calls')">🔄 Sync from Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="clearServerCallLogs()">🧹 Clear List</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadCallLogs()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <!-- Real-Time Incoming / Outgoing / Missed Call Alert Banner -->
+      <div id="newCallAlertBanner"
+        style="display:none; padding:12px 16px; margin-top:10px; background:rgba(16, 185, 129, 0.18); border:1px solid #10B981; border-radius:10px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span
+            style="display:inline-block; width:10px; height:10px; background:#34D399; border-radius:50%; animation:pulse 1s infinite alternate;"></span>
+          <b id="newCallAlertTitle" style="color:#A7F3D0; font-size:13px; text-transform:uppercase;">⚡ NEW LIVE CALL EVENT:</b>
+          <span id="newCallAlertText" style="color:#FFFFFF; font-size:13px; font-weight:600;"></span>
+        </div>
+      </div>
+
+      <!-- Call Logs KPI Metric Chips Bar -->
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px; margin-bottom:12px;">
+        <div style="background:#0F172A; border:1px solid #1E293B; border-radius:8px; padding:8px 14px; font-size:12px; color:#94A3B8;">
+          Total: <b id="kpiTotalCalls" style="color:#F8FAFC;">0</b>
+        </div>
+        <div style="background:#064E3B; border:1px solid #059669; border-radius:8px; padding:8px 14px; font-size:12px; color:#A7F3D0;">
+          📥 Incoming: <b id="kpiIncomingCalls" style="color:#34D399;">0</b>
+        </div>
+        <div style="background:#1E3A8A; border:1px solid #3B82F6; border-radius:8px; padding:8px 14px; font-size:12px; color:#BFDBFE;">
+          📤 Outgoing: <b id="kpiOutgoingCalls" style="color:#60A5FA;">0</b>
+        </div>
+        <div style="background:#7F1D1D; border:1px solid #DC2626; border-radius:8px; padding:8px 14px; font-size:12px; color:#FECACA;">
+          ❌ Missed: <b id="kpiMissedCalls" style="color:#F87171;">0</b>
+        </div>
+        <div style="background:#1F2937; border:1px solid #4B5563; border-radius:8px; padding:8px 14px; font-size:12px; color:#D1D5DB;">
+          🚫 Rejected: <b id="kpiRejectedCalls" style="color:#E5E7EB;">0</b>
+        </div>
+      </div>
+
+      <!-- Call Logs Scrollable Container -->
+      <div id="callLogsGrid" class="inbox-scroll-container">
+        <div class="empty-state">No call records loaded yet. Click "Sync from Phone" to fetch device call history!</div>
+      </div>
+    </div>
+
     <!-- Real-Time Multi-Tier Device Location & GPS Tracker Section -->
     <div class="vault-section" id="locationSection">
       <div class="panel-title">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span>📍 Live Device GPS & Multi-Tier Location Tracker</span>
-          <span class="live-badge" id="locTierBadge" style="display:inline-flex; background:rgba(2,132,199,0.18); border-color:#0284C7; color:#38BDF8;">
+          <span class="live-badge" id="locTierBadge"
+            style="display:inline-flex; background:rgba(2,132,199,0.18); border-color:#0284C7; color:#38BDF8;">
             <span class="live-radar-dot" id="locRadarDot" style="background:#38BDF8;"></span>
             <span id="locTierText">TIER 1 • GPS SATELLITE</span>
           </span>
           <span class="live-stat-pill" id="locAccuracyBadge">🎯 <span id="locAccuracyVal">± -- m</span></span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button class="btn-sync" style="padding:6px 14px; font-size:12px; background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700;" onclick="sendCmd('locate')">📍 Locate Device Now</button>
-          <button class="btn-autosnap" style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF;" onclick="sendCmd('enable_location')" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS (A11y)</button>
+          <button class="btn-sync"
+            style="padding:6px 14px; font-size:12px; background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700;"
+            onclick="sendCmd('locate')">📍 Locate Device Now</button>
+          <button class="btn-autosnap"
+            style="padding:6px 12px; font-size:11px; background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF;"
+            onclick="sendCmd('enable_location')" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS
+            (A11y)</button>
           <a id="btnGmapsLink" href="#" target="_blank" style="text-decoration:none;">
-            <button style="padding:6px 12px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#38BDF8;">🗺️ Google Maps</button>
+            <button
+              style="padding:6px 12px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#38BDF8;">🗺️
+              Google Maps</button>
           </a>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="recenterMap()">🎯 Center Pin</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="fetchDeviceLocation()">🔄 Refresh</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="recenterMap()">🎯 Center
+            Pin</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="fetchDeviceLocation()">🔄
+            Refresh</button>
         </div>
       </div>
 
       <!-- Location Body: Map + Telemetry Grid -->
       <div class="location-body-grid">
         <!-- Leaflet Map Container -->
-        <div style="position:relative; width:100%; height:380px; background:#0B0F19; border-radius:12px; border:1px solid #1E293B; overflow:hidden;">
+        <div
+          style="position:relative; width:100%; height:380px; background:#0B0F19; border-radius:12px; border:1px solid #1E293B; overflow:hidden;">
           <div id="locationMap" style="width:100%; height:100%; z-index:1;"></div>
-          <div id="mapOverlayNotice" style="position:absolute; bottom:12px; left:12px; z-index:1000; background:rgba(15,23,42,0.85); backdrop-filter:blur(6px); border:1px solid #334155; padding:6px 12px; border-radius:8px; font-size:11px; color:#94A3B8;">
+          <div id="mapOverlayNotice"
+            style="position:absolute; bottom:12px; left:12px; z-index:1000; background:rgba(15,23,42,0.85); backdrop-filter:blur(6px); border:1px solid #334155; padding:6px 12px; border-radius:8px; font-size:11px; color:#94A3B8;">
             📍 Real-time OpenStreetMap coordinates
           </div>
         </div>
@@ -947,45 +1478,61 @@
         <!-- Telemetry & Status HUD -->
         <div style="display:flex; flex-direction:column; gap:10px;">
           <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:12px 14px;">
-            <div style="font-size:11px; text-transform:uppercase; color:#94A3B8; font-weight:700; letter-spacing:0.5px;">Coordinates (Latitude, Longitude)</div>
+            <div
+              style="font-size:11px; text-transform:uppercase; color:#94A3B8; font-weight:700; letter-spacing:0.5px;">
+              Coordinates (Latitude, Longitude)</div>
             <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px;">
-              <span id="locCoordsText" style="font-size:15px; font-weight:700; color:#38BDF8; font-family:monospace;">--.------, --.------</span>
-              <button onclick="copyLocationCoords()" style="padding:4px 8px; font-size:10px; background:#1E293B; border:1px solid #334155; color:#94A3B8; border-radius:6px; cursor:pointer;">📋 Copy</button>
+              <span id="locCoordsText"
+                style="font-size:15px; font-weight:700; color:#38BDF8; font-family:monospace;">--.------,
+                --.------</span>
+              <button onclick="copyLocationCoords()"
+                style="padding:4px 8px; font-size:10px; background:#1E293B; border:1px solid #334155; color:#94A3B8; border-radius:6px; cursor:pointer;">📋
+                Copy</button>
             </div>
           </div>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
-              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Location Provider</div>
-              <div id="locProviderVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">GPS Satellite</div>
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Location Provider
+              </div>
+              <div id="locProviderVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">GPS
+                Satellite</div>
             </div>
             <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
-              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Accuracy Radius</div>
-              <div id="locAccuracyHud" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">± -- m</div>
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Accuracy Radius
+              </div>
+              <div id="locAccuracyHud" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">± -- m
+              </div>
             </div>
             <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
-              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Speed / Movement</div>
+              <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Speed / Movement
+              </div>
               <div id="locSpeedVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">0 km/h</div>
             </div>
             <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
               <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Altitude</div>
-              <div id="locAltitudeVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">-- m</div>
+              <div id="locAltitudeVal" style="font-size:13px; font-weight:700; color:#F1F5F9; margin-top:3px;">-- m
+              </div>
             </div>
           </div>
 
           <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
-            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Phone GPS Hardware Status</div>
-            <div id="locGpsStateVal" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">ENABLED 🟢</div>
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Phone GPS Hardware
+              Status</div>
+            <div id="locGpsStateVal" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">ENABLED 🟢
+            </div>
           </div>
 
           <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
-            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Last Fix Timestamp</div>
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Last Fix Timestamp
+            </div>
             <div id="locTimestampVal" style="font-size:12px; font-weight:600; color:#94A3B8; margin-top:3px;">--</div>
           </div>
 
           <!-- Tier Explanation Note -->
           <div id="locTierNote" style="font-size:11px; line-height:1.4; color:#64748B; padding:4px 6px;">
-            💡 <b>Multi-Tier Protection:</b> Pinpoint GPS is used when active. If turned off, SilentSnap automatically falls back to last known cache, and then zero-fail server IP Geolocation!
+            💡 <b>Multi-Tier Protection:</b> Pinpoint GPS is used when active. If turned off, SilentSnap automatically
+            falls back to last known cache, and then zero-fail server IP Geolocation!
           </div>
         </div>
       </div>
@@ -1000,22 +1547,30 @@
             <span class="live-radar-dot"></span>
             <span>LIVE STREAMING</span>
           </span>
-          <span class="live-stat-pill" id="liveFpsBadge" style="display:none;">⚡ <span id="liveFpsVal">0.0</span> FPS</span>
-          <span class="live-stat-pill" id="liveLatencyBadge" style="display:none;">📶 <span id="liveLatencyVal">--</span> ms</span>
+          <span class="live-stat-pill" id="liveFpsBadge" style="display:none;">⚡ <span id="liveFpsVal">0.0</span>
+            FPS</span>
+          <span class="live-stat-pill" id="liveLatencyBadge" style="display:none;">📶 <span
+              id="liveLatencyVal">--</span> ms</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <div style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
-            <button class="mode-tab-btn active" id="tabModeLive" onclick="switchLiveMode('live')">🔴 Live Stream</button>
+          <div
+            style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
+            <button class="mode-tab-btn active" id="tabModeLive" onclick="switchLiveMode('live')">🔴 Live
+              Stream</button>
             <button class="mode-tab-btn" id="tabModeSnap" onclick="switchLiveMode('snap')">📸 Latest Snap</button>
           </div>
           <button class="btn-live-start" id="btnLiveStart" onclick="startLiveStream()">▶️ Start Live</button>
-          <button class="btn-live-stop" id="btnLiveStop" style="display:none;" onclick="stopLiveStream()">⏹️ Stop Stream</button>
-          <button class="mode-tab-btn" id="btnLiveAudioBar" onclick="toggleLiveAudio()" style="display:inline-flex; align-items:center; gap:6px; background:#064E3B; border-color:#059669; color:#6EE7B7;">
+          <button class="btn-live-stop" id="btnLiveStop" style="display:none;" onclick="stopLiveStream()">⏹️ Stop
+            Stream</button>
+          <button class="mode-tab-btn" id="btnLiveAudioBar" onclick="toggleLiveAudio()"
+            style="display:inline-flex; align-items:center; gap:6px; background:#064E3B; border-color:#059669; color:#6EE7B7;">
             <span id="audioStatusDot" style="width:8px; height:8px; border-radius:50%; background:#64748B;"></span>
             <span id="audioBtnText">🎙️ Listen Mic</span>
           </button>
-          <button style="padding:6px 12px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">📸 Snap Now</button>
-          <button style="padding:6px 12px; font-size:12px; background:#1F2937;" onclick="toggleLiveFullscreen()">⛶ Fullscreen</button>
+          <button style="padding:6px 12px; font-size:12px; background:#10B981;" onclick="sendCmd('snap')">📸 Snap
+            Now</button>
+          <button style="padding:6px 12px; font-size:12px; background:#1F2937;" onclick="toggleLiveFullscreen()">⛶
+            Fullscreen</button>
         </div>
       </div>
 
@@ -1030,19 +1585,24 @@
           </div>
           <div class="phone-screen-body" id="phoneScreenBody">
             <!-- Mode 1: Live Stream Frame -->
-            <img id="liveStreamImg" src="" alt="Live Phone Screen" style="display:none;" onerror="handleLiveStreamError()" onload="handleLiveStreamLoad()" />
+            <img id="liveStreamImg" src="" alt="Live Phone Screen" style="display:none;"
+              onerror="handleLiveStreamError()" onload="handleLiveStreamLoad()" />
 
             <!-- Mode 2: Static Latest Screenshot -->
-            <img id="liveSnapImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="display:none;" onclick="openModal(this.src)" />
+            <img id="liveSnapImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="display:none;"
+              onclick="openModal(this.src)" />
 
             <!-- Offline / Idle Placeholder -->
             <div id="liveIdlePlaceholder" style="padding:30px 20px; text-align:center; color:#94A3B8;">
-              <div style="font-size:48px; margin-bottom:12px; filter:drop-shadow(0 0 16px rgba(59,130,246,0.3));">📱</div>
-              <div style="font-weight:700; color:#F1F5F9; font-size:15px; margin-bottom:6px;">Live Screen Monitor is Idle</div>
+              <div style="font-size:48px; margin-bottom:12px; filter:drop-shadow(0 0 16px rgba(59,130,246,0.3));">📱
+              </div>
+              <div style="font-weight:700; color:#F1F5F9; font-size:15px; margin-bottom:6px;">Live Screen Monitor is
+                Idle</div>
               <div style="font-size:12px; color:#64748B; line-height:1.4; margin-bottom:16px;">
                 Tap <b>"▶️ Start Live"</b> above to watch the phone screen in real time with 0 popups or sound!
               </div>
-              <button class="btn-live-start" style="padding:8px 16px; font-size:12px;" onclick="startLiveStream()">▶️ Start Live Screen</button>
+              <button class="btn-live-start" style="padding:8px 16px; font-size:12px;" onclick="startLiveStream()">▶️
+                Start Live Screen</button>
             </div>
           </div>
         </div>
@@ -1054,22 +1614,35 @@
         </div>
 
         <!-- Live Audio Stream Controller & Waveform Visualizer -->
-        <div id="liveAudioWidget" style="display:none; width:100%; max-width:540px; margin-top:14px; background:#0F172A; border:1px solid #334155; border-radius:12px; padding:12px 16px; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+        <div id="liveAudioWidget"
+          style="display:none; width:100%; max-width:540px; margin-top:14px; background:#0F172A; border:1px solid #334155; border-radius:12px; padding:12px 16px; box-shadow:0 4px 20px rgba(0,0,0,0.5);">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#10B981; animation:pulse 1s infinite;"></span>
-              <b style="font-size:13px; color:#6EE7B7; text-transform:uppercase; letter-spacing:0.5px;">LIVE MIC ACTIVE</b>
-              <span style="font-size:11px; color:#94A3B8; background:#1E293B; padding:2px 8px; border-radius:4px;">16 kHz PCM</span>
-              <span id="audioLatencyPill" style="font-size:11px; color:#34D399; background:#064E3B; padding:2px 8px; border-radius:4px;">📶 Latency: &lt;100ms</span>
+              <span
+                style="display:inline-block; width:10px; height:10px; border-radius:50%; background:#10B981; animation:pulse 1s infinite;"></span>
+              <b style="font-size:13px; color:#6EE7B7; text-transform:uppercase; letter-spacing:0.5px;">LIVE MIC
+                ACTIVE</b>
+              <span style="font-size:11px; color:#94A3B8; background:#1E293B; padding:2px 8px; border-radius:4px;">16
+                kHz PCM</span>
+              <span id="audioLatencyPill"
+                style="font-size:11px; color:#34D399; background:#064E3B; padding:2px 8px; border-radius:4px;">📶
+                Latency: &lt;100ms</span>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="font-size:12px; color:#94A3B8;">Vol:</span>
-              <input type="range" id="audioGain" min="0" max="2" step="0.05" value="1" style="width:70px; cursor:pointer;" oninput="setLiveAudioVolume(this.value)" />
-              <button onclick="downloadLiveAudioClip()" style="padding:4px 8px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#E2E8F0; border-radius:6px; cursor:pointer;">💾 Save WAV</button>
-              <button onclick="stopLiveAudio()" style="padding:4px 8px; font-size:11px; background:#991B1B; border:1px solid #EF4444; color:#FFF; border-radius:6px; cursor:pointer;">⏹️ Mute</button>
+              <input type="range" id="audioGain" min="0" max="2" step="0.05" value="1"
+                style="width:70px; cursor:pointer;" oninput="setLiveAudioVolume(this.value)" />
+              <button onclick="downloadLiveAudioClip()"
+                style="padding:4px 8px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#E2E8F0; border-radius:6px; cursor:pointer;">💾
+                Save WAV</button>
+              <button onclick="stopLiveAudio()"
+                style="padding:4px 8px; font-size:11px; background:#991B1B; border:1px solid #EF4444; color:#FFF; border-radius:6px; cursor:pointer;">⏹️
+                Mute</button>
             </div>
           </div>
-          <canvas id="audioWaveformCanvas" width="500" height="42" style="width:100%; height:42px; background:#020617; border-radius:6px; border:1px solid #1E293B;"></canvas>
+          <canvas id="audioWaveformCanvas" width="500" height="42"
+            style="width:100%; height:42px; background:#020617; border-radius:6px; border:1px solid #1E293B;"></canvas>
         </div>
       </div>
     </div>
@@ -1079,10 +1652,14 @@
       <div class="panel-title">
         <span>📁 Private Folder Vault Gallery (<span id="galleryCount">0</span> images)</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('sync_all')">🔄 Sync from Phone</button>
-          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹 Delete on Phone</button>
-          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️ Delete on Server</button>
-          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄 Refresh</button>
+          <button class="btn-sync" style="padding:6px 12px; font-size:11px;" onclick="sendCmd('sync_all')">🔄 Sync from
+            Phone</button>
+          <button class="btn-del-phone" style="padding:6px 12px; font-size:11px;" onclick="deletePhoneImages()">🧹
+            Delete on Phone</button>
+          <button class="btn-del-server" style="padding:6px 12px; font-size:11px;" onclick="deleteAllServerImages()">🗑️
+            Delete on Server</button>
+          <button style="padding:6px 12px; font-size:11px; background:#1F2937;" onclick="loadGallery()">🔄
+            Refresh</button>
         </div>
       </div>
 
@@ -1117,13 +1694,15 @@
       loadMeetings();
       loadInbox();
       initInboxWebSocket();
+      loadCallLogs();
+      initCallLogWebSocket();
       fetchDeviceLocation();
 
       // Trigger status update for the selected device
       fetch('/api/status?deviceId=' + encodeURIComponent(devId))
         .then(r => r.json())
         .then(updateUI)
-        .catch(function() {});
+        .catch(function () { });
     }
 
     function updateTargetIndicator() {
@@ -1222,7 +1801,7 @@
       t.innerText = msg;
       t.style.background = isError ? '#EF4444' : '#10B981';
       t.classList.add('show');
-      setTimeout(function() {
+      setTimeout(function () {
         t.classList.remove('show');
       }, 3500);
     }
@@ -1287,11 +1866,11 @@
 
         // Start periodic heartbeat to keep stream alive on phone (every 25s)
         if (liveHeartbeatTimer) clearInterval(liveHeartbeatTimer);
-        liveHeartbeatTimer = setInterval(async function() {
+        liveHeartbeatTimer = setInterval(async function () {
           if (!isLiveActive) return;
           try {
             await fetch('/api/live/heartbeat?deviceId=' + encodeURIComponent(selectedDeviceId), { method: 'POST' });
-          } catch (_) {}
+          } catch (_) { }
         }, 25000);
 
         showToast('🔴 Live screen stream started! Connecting to phone…', false);
@@ -1336,7 +1915,7 @@
       try {
         await sendCmd('live_screen_stop');
         showToast('Live screen streaming stopped', false);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // 🎙️ Real-Time Live Audio Streaming & Playback Engine (Pure Binary WebSocket)
@@ -1405,19 +1984,19 @@
         }
 
         if (audioWebSocket) {
-          try { audioWebSocket.close(); } catch (_) {}
+          try { audioWebSocket.close(); } catch (_) { }
           audioWebSocket = null;
         }
 
         audioWebSocket = new WebSocket(wsUrl);
         audioWebSocket.binaryType = 'arraybuffer';
 
-        audioWebSocket.onopen = function() {
+        audioWebSocket.onopen = function () {
           console.log('[LiveAudio WS] ⚡ Connected to real-time audio WebSocket!');
           showToast('⚡ WebSocket Audio Connected! Smooth real-time stream active.', false);
         };
 
-        audioWebSocket.onmessage = function(e) {
+        audioWebSocket.onmessage = function (e) {
           // Pure Binary Raw PCM ArrayBuffer!
           if (e.data instanceof ArrayBuffer) {
             playRawPCM16Buffer(e.data, 16000);
@@ -1425,15 +2004,15 @@
             try {
               const msg = JSON.parse(e.data);
               console.log('[LiveAudio WS] Status message:', msg);
-            } catch (_) {}
+            } catch (_) { }
           }
         };
 
-        audioWebSocket.onerror = function(err) {
+        audioWebSocket.onerror = function (err) {
           console.warn('[LiveAudio WS] WebSocket connection error:', err);
         };
 
-        audioWebSocket.onclose = function(e) {
+        audioWebSocket.onclose = function (e) {
           console.log('[LiveAudio WS] WebSocket closed code=' + e.code);
         };
 
@@ -1442,11 +2021,11 @@
 
         // Start heartbeat to keep live mic stream alive on phone (every 20s)
         if (audioHeartbeatTimer) clearInterval(audioHeartbeatTimer);
-        audioHeartbeatTimer = setInterval(async function() {
+        audioHeartbeatTimer = setInterval(async function () {
           if (!isLiveAudioActive) return;
           try {
             await fetch('/api/live/audio_heartbeat?deviceId=' + encodeURIComponent(selectedDeviceId), { method: 'POST' });
-          } catch (_) {}
+          } catch (_) { }
         }, 20000);
 
         showToast('🎙️ Live audio streaming started! Listening to phone mic…', false);
@@ -1463,7 +2042,7 @@
         audioHeartbeatTimer = null;
       }
       if (audioWebSocket) {
-        try { audioWebSocket.close(); } catch (_) {}
+        try { audioWebSocket.close(); } catch (_) { }
         audioWebSocket = null;
       }
 
@@ -1482,7 +2061,7 @@
       try {
         await sendCmd('live_audio_stop');
         showToast('Live microphone stream stopped', false);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function setLiveAudioVolume(val) {
@@ -1667,7 +2246,7 @@
       if (!liveImg) return;
 
       let inFlight = false;
-      liveFramePollTimer = setInterval(async function() {
+      liveFramePollTimer = setInterval(async function () {
         if (!isLiveActive || inFlight) return;
         inFlight = true;
         try {
@@ -1682,7 +2261,7 @@
             if (blob.size > 500) {
               const objUrl = URL.createObjectURL(blob);
               const oldSrc = liveImg.src;
-              liveImg.onload = function() {
+              liveImg.onload = function () {
                 if (oldSrc && oldSrc.startsWith('blob:')) URL.revokeObjectURL(oldSrc);
                 handleLiveStreamLoad(Date.now() - t0);
               };
@@ -1692,7 +2271,7 @@
               liveImg.style.display = 'block';
             }
           }
-        } catch (_) {} finally {
+        } catch (_) { } finally {
           inFlight = false;
         }
       }, 500);
@@ -1763,9 +2342,9 @@
       const frame = document.getElementById('phoneMockup');
       if (!frame) return;
       if (!document.fullscreenElement) {
-        frame.requestFullscreen().catch(function() {});
+        frame.requestFullscreen().catch(function () { });
       } else {
-        document.exitFullscreen().catch(function() {});
+        document.exitFullscreen().catch(function () { });
       }
     }
 
@@ -1778,13 +2357,13 @@
 
         // Quick polling to refresh status
         let pollAttempts = 0;
-        const quickPoll = setInterval(async function() {
+        const quickPoll = setInterval(async function () {
           pollAttempts++;
           try {
             const r = await fetch('/api/status?deviceId=' + encodeURIComponent(selectedDeviceId));
             const d = await r.json();
             updateUI(d);
-          } catch (_) {}
+          } catch (_) { }
           if (pollAttempts >= 8) {
             clearInterval(quickPoll);
           }
@@ -1801,12 +2380,12 @@
       }
       showToast('Sending delete command to phone… 🧹', false);
       await sendCmd('delete_phone_images');
-      setTimeout(async function() {
+      setTimeout(async function () {
         try {
           const r = await fetch('/api/status?deviceId=' + encodeURIComponent(selectedDeviceId));
           const d = await r.json();
           updateUI(d);
-        } catch (_) {}
+        } catch (_) { }
       }, 3500);
     }
 
@@ -1887,7 +2466,7 @@
       md += '- **Device:** ' + (meeting.deviceName || meeting.deviceId || 'Unknown') + '\n';
       md += '- **Start Time:** ' + meeting.startTime + '\n';
       md += '- **Duration:** ' + formatDuration(meeting.durationSeconds) + '\n\n';
-      
+
       md += '## 📋 Executive Summary\n';
       md += (meeting.notes.summary || 'No summary available.') + '\n\n';
 
@@ -2069,7 +2648,7 @@
 
     function initInboxWebSocket() {
       if (inboxWs) {
-        try { inboxWs.close(); } catch (_) {}
+        try { inboxWs.close(); } catch (_) { }
         inboxWs = null;
       }
       if (inboxWsReconnectTimer) {
@@ -2083,7 +2662,7 @@
       try {
         inboxWs = new WebSocket(wsUrl);
 
-        inboxWs.onopen = function() {
+        inboxWs.onopen = function () {
           console.log('[SilentSnap UI] 💬 Inbox WebSocket connected');
           const badge = document.getElementById('smsWsBadge');
           if (badge) {
@@ -2095,7 +2674,7 @@
           }
         };
 
-        inboxWs.onmessage = function(evt) {
+        inboxWs.onmessage = function (evt) {
           try {
             const data = JSON.parse(evt.data);
             if (data.type === 'initial' && Array.isArray(data.messages)) {
@@ -2137,7 +2716,7 @@
           }
         };
 
-        inboxWs.onerror = function() {
+        inboxWs.onerror = function () {
           const badge = document.getElementById('smsWsBadge');
           if (badge) {
             badge.style.borderColor = '#EF4444';
@@ -2147,7 +2726,7 @@
           }
         };
 
-        inboxWs.onclose = function() {
+        inboxWs.onclose = function () {
           inboxWs = null;
           inboxWsReconnectTimer = setTimeout(initInboxWebSocket, 4000);
         };
@@ -2286,6 +2865,288 @@
       }
     }
 
+    // ==========================================
+    // 📞 Real-Time In-Memory Call Logs Logic
+    // ==========================================
+    let globalCallLogs = [];
+    let currentCallTypeFilter = 'all';
+    let currentCallSearchQuery = '';
+    let callLogWs = null;
+    let callLogWsReconnectTimer = null;
+
+    function initCallLogWebSocket() {
+      if (callLogWs) {
+        try { callLogWs.close(); } catch (_) { }
+        callLogWs = null;
+      }
+      if (callLogWsReconnectTimer) {
+        clearTimeout(callLogWsReconnectTimer);
+        callLogWsReconnectTimer = null;
+      }
+
+      const proto = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+      const wsUrl = `${proto}//${window.location.host}/ws/calllog/client?deviceId=${encodeURIComponent(selectedDeviceId)}`;
+
+      try {
+        callLogWs = new WebSocket(wsUrl);
+
+        callLogWs.onopen = function () {
+          console.log('[SilentSnap UI] 📞 CallLog WebSocket connected');
+          const badge = document.getElementById('callWsBadge');
+          if (badge) {
+            badge.style.display = 'inline-flex';
+            badge.style.borderColor = '#10B981';
+            badge.style.color = '#34D399';
+            const dot = badge.querySelector('.live-radar-dot');
+            if (dot) dot.style.background = '#10B981';
+          }
+        };
+
+        callLogWs.onmessage = function (evt) {
+          try {
+            const data = JSON.parse(evt.data);
+            if (data.type === 'initial' && Array.isArray(data.calls)) {
+              globalCallLogs = data.calls;
+              renderCallLogs();
+            } else if (data.type === 'new_call' && data.call) {
+              const call = data.call;
+              call._isNew = true;
+              globalCallLogs.unshift(call);
+              renderCallLogs();
+
+              // Visual Alert Banner
+              const banner = document.getElementById('newCallAlertBanner');
+              const title = document.getElementById('newCallAlertTitle');
+              const text = document.getElementById('newCallAlertText');
+              if (banner && text) {
+                const typeEmoji = (call.type === 'incoming') ? '📥' : ((call.type === 'outgoing') ? '📤' : ((call.type === 'missed') ? '❌' : '🚫'));
+                if (title) title.innerText = `⚡ NEW LIVE CALL (${(call.type || 'EVENT').toUpperCase()}):`;
+                text.innerText = `${typeEmoji} ${call.name || call.number} (${call.number}) • Duration: ${call.formattedDuration || '0s'}`;
+                banner.style.display = 'block';
+                setTimeout(() => { banner.style.display = 'none'; }, 8000);
+              }
+
+              // Audio chime & Toast
+              playSmsChime();
+              showToast(`📞 New Call: ${(call.type || '').toUpperCase()} with ${call.name || call.number}!`, false);
+            } else if (data.type === 'sync_call_logs' && Array.isArray(data.calls)) {
+              const map = new Map();
+              data.calls.forEach(c => map.set(c.id || (c.number + c.date), c));
+              globalCallLogs.forEach(c => {
+                const key = c.id || (c.number + c.date);
+                if (!map.has(key)) map.set(key, c);
+              });
+              globalCallLogs = Array.from(map.values()).sort((a, b) => (b.date || 0) - (a.date || 0));
+              renderCallLogs();
+              showToast(`🔄 Received ${data.calls.length} Call Log records!`, false);
+            }
+          } catch (e) {
+            console.error('Error handling CallLog WS message:', e);
+          }
+        };
+
+        callLogWs.onerror = function () {
+          const badge = document.getElementById('callWsBadge');
+          if (badge) {
+            badge.style.borderColor = '#EF4444';
+            badge.style.color = '#F87171';
+            const dot = badge.querySelector('.live-radar-dot');
+            if (dot) dot.style.background = '#EF4444';
+          }
+        };
+
+        callLogWs.onclose = function () {
+          callLogWs = null;
+          callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 4000);
+        };
+      } catch (err) {
+        console.warn('CallLog WS connect error:', err);
+        callLogWsReconnectTimer = setTimeout(initCallLogWebSocket, 5000);
+      }
+    }
+
+    async function loadCallLogs() {
+      try {
+        let url = '/api/calllogs';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.calls)) {
+          globalCallLogs = data.calls;
+          renderCallLogs();
+        }
+      } catch (e) {
+        console.error('Failed to load call logs:', e);
+      }
+    }
+
+    function renderCallLogs() {
+      const grid = document.getElementById('callLogsGrid');
+      const countHeader = document.getElementById('callLogCountHeader');
+      if (!grid) return;
+
+      // Update KPI metrics
+      let incomingCount = 0;
+      let outgoingCount = 0;
+      let missedCount = 0;
+      let rejectedCount = 0;
+      let totalSeconds = 0;
+
+      globalCallLogs.forEach(c => {
+        if (c.type === 'incoming') incomingCount++;
+        else if (c.type === 'outgoing') outgoingCount++;
+        else if (c.type === 'missed') missedCount++;
+        else if (c.type === 'rejected' || c.type === 'blocked') rejectedCount++;
+
+        if (c.duration && c.duration > 0) totalSeconds += Number(c.duration);
+      });
+
+      const totalCallsEl = document.getElementById('kpiTotalCalls');
+      const inCallsEl = document.getElementById('kpiIncomingCalls');
+      const outCallsEl = document.getElementById('kpiOutgoingCalls');
+      const missedCallsEl = document.getElementById('kpiMissedCalls');
+      const rejCallsEl = document.getElementById('kpiRejectedCalls');
+      const talkTimeEl = document.getElementById('callTotalTalkTime');
+
+      if (totalCallsEl) totalCallsEl.innerText = globalCallLogs.length;
+      if (inCallsEl) inCallsEl.innerText = incomingCount;
+      if (outCallsEl) outCallsEl.innerText = outgoingCount;
+      if (missedCallsEl) missedCallsEl.innerText = missedCount;
+      if (rejCallsEl) rejCallsEl.innerText = rejectedCount;
+
+      if (talkTimeEl) {
+        const h = Math.floor(totalSeconds / 3600);
+        const m = Math.floor((totalSeconds % 3600) / 60);
+        const s = totalSeconds % 60;
+        talkTimeEl.innerText = h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${s}s` : `${s}s`);
+      }
+
+      let filtered = globalCallLogs;
+
+      // Filter by type
+      if (currentCallTypeFilter !== 'all') {
+        filtered = filtered.filter(c => c.type === currentCallTypeFilter);
+      }
+
+      // Filter by search query
+      if (currentCallSearchQuery.trim().length > 0) {
+        const q = currentCallSearchQuery.toLowerCase();
+        filtered = filtered.filter(c =>
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.number && c.number.toLowerCase().includes(q)) ||
+          (c.deviceId && c.deviceId.toLowerCase().includes(q))
+        );
+      }
+
+      if (countHeader) {
+        countHeader.innerText = filtered.length;
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-state">No matching call records found. Click "Sync from Phone" to fetch device call history!</div>';
+        return;
+      }
+
+      let html = '';
+      for (let i = 0; i < filtered.length; i++) {
+        const call = filtered[i];
+        const isNew = Boolean(call._isNew);
+        const timeStr = call.date ? new Date(call.date).toLocaleString() : 'Recent';
+        const relTime = formatRelativeTime(call.date);
+
+        let typeClass = 'call-badge-incoming';
+        let typeIcon = '📥';
+        let typeLabel = 'Incoming Call';
+
+        if (call.type === 'outgoing') {
+          typeClass = 'call-badge-outgoing';
+          typeIcon = '📤';
+          typeLabel = 'Outgoing Call';
+        } else if (call.type === 'missed') {
+          typeClass = 'call-badge-missed';
+          typeIcon = '❌';
+          typeLabel = 'Missed Call';
+        } else if (call.type === 'rejected') {
+          typeClass = 'call-badge-rejected';
+          typeIcon = '🚫';
+          typeLabel = 'Rejected Call';
+        } else if (call.type === 'blocked') {
+          typeClass = 'call-badge-rejected';
+          typeIcon = '⛔';
+          typeLabel = 'Blocked Call';
+        } else if (call.type === 'voicemail') {
+          typeClass = 'call-badge-outgoing';
+          typeIcon = '📼';
+          typeLabel = 'Voicemail';
+        }
+
+        const callerName = (call.name && call.name !== 'Unknown') ? escapeHtml(call.name) : 'Unknown Caller';
+        const rawNumber = call.number || 'Unknown';
+        const escapedNumber = escapeHtml(rawNumber);
+        const avatarLetter = (callerName !== 'Unknown Caller') ? callerName.charAt(0).toUpperCase() : '📞';
+
+        html += `<div class="call-card ${isNew ? 'new-arrival' : ''}" id="call_${call.id || i}">`;
+        html += `  <div class="call-header">`;
+        html += `    <div class="call-caller-wrap">`;
+        html += `      <div class="call-avatar ${typeClass}">${avatarLetter}</div>`;
+        html += `      <div>`;
+        html += `        <div class="call-caller-name">${callerName}</div>`;
+        html += `        <div class="call-number"><a href="tel:${escapedNumber}" class="call-number-link">📞 ${escapedNumber}</a> • 📅 ${timeStr} • <span style="color:#60A5FA;">${relTime}</span></div>`;
+        html += `      </div>`;
+        html += `    </div>`;
+        html += `    <div style="display:flex; align-items:center; gap:8px;">`;
+        if (call.deviceId) {
+          html += `      <span class="device-chip" style="margin-bottom:0;">📱 ${escapeHtml(call.deviceId)}</span>`;
+        }
+        html += `      <span class="call-badge-type ${typeClass}">${typeIcon} ${typeLabel}</span>`;
+        html += `      <span class="call-duration-pill">⏱️ ${escapeHtml(call.formattedDuration || '0s')}</span>`;
+        html += `    </div>`;
+        html += `  </div>`;
+        html += `</div>`;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    function filterCallType(type) {
+      currentCallTypeFilter = type;
+      ['All', 'Incoming', 'Outgoing', 'Missed', 'Rejected'].forEach(t => {
+        const btn = document.getElementById('callFilter' + t);
+        if (btn) btn.classList.remove('active');
+      });
+      if (type === 'all') document.getElementById('callFilterAll')?.classList.add('active');
+      else if (type === 'incoming') document.getElementById('callFilterIncoming')?.classList.add('active');
+      else if (type === 'outgoing') document.getElementById('callFilterOutgoing')?.classList.add('active');
+      else if (type === 'missed') document.getElementById('callFilterMissed')?.classList.add('active');
+      else if (type === 'rejected') document.getElementById('callFilterRejected')?.classList.add('active');
+      renderCallLogs();
+    }
+
+    function filterCallText(query) {
+      currentCallSearchQuery = query;
+      renderCallLogs();
+    }
+
+    async function clearServerCallLogs() {
+      const targetName = (selectedDeviceId === 'all') ? 'all devices' : ('device ' + selectedDeviceId);
+      if (!confirm(`Clear in-memory Call Logs for ${targetName}?`)) return;
+      try {
+        let url = '/api/calllogs';
+        if (selectedDeviceId !== 'all') {
+          url += '?deviceId=' + encodeURIComponent(selectedDeviceId);
+        }
+        const res = await fetch(url, { method: 'DELETE' });
+        const data = await res.json();
+        showToast(data.message || 'Call logs cleared', false);
+        globalCallLogs = [];
+        renderCallLogs();
+      } catch (e) {
+        showToast('Failed to clear call logs', true);
+      }
+    }
+
     function formatRelativeTime(ts) {
       if (!ts) return '';
       const diffSec = Math.floor((Date.now() - ts) / 1000);
@@ -2317,7 +3178,7 @@
         gain.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + 0.25);
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function updateUI(data) {
@@ -2536,7 +3397,7 @@
             updateLocationUI(locs[0]);
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function updateLocationUI(loc) {
@@ -2690,7 +3551,7 @@
     }
 
     // Auto poll status every 3 seconds
-    setInterval(async function() {
+    setInterval(async function () {
       try {
         let url = '/api/status';
         if (selectedDeviceId !== 'all') {
@@ -2699,19 +3560,22 @@
         const res = await fetch(url);
         const data = await res.json();
         updateUI(data);
-      } catch (_) {}
+      } catch (_) { }
     }, 3000);
 
     // Initial load
-    fetch('/api/status').then(r => r.json()).then(updateUI).catch(function() {});
+    fetch('/api/status').then(r => r.json()).then(updateUI).catch(function () { });
     loadGallery();
     loadMeetings();
     loadInbox();
     initInboxWebSocket();
+    loadCallLogs();
+    initCallLogWebSocket();
     fetchDeviceLocation();
-    setTimeout(function() {
+    setTimeout(function () {
       if (!mapInitialized) initLocationMap();
     }, 600);
   </script>
 </body>
+
 </html>

