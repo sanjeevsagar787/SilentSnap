@@ -97,7 +97,6 @@ function App(): React.JSX.Element {
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
   const [isCloudEnabled, setIsCloudEnabled] = useState(true);
   const [cloudUrlInput, setCloudUrlInput] = useState('https://silentsnap.onrender.com');
-  const [showUrlEditor, setShowUrlEditor] = useState(false);
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -491,20 +490,6 @@ function App(): React.JSX.Element {
     }
   }, [cloudUrlInput, checkState]);
 
-  const handleSaveCloudUrl = useCallback(async () => {
-    const targetUrl = cloudUrlInput.trim() || 'https://silentsnap.onrender.com';
-    try {
-      await SilentSnapModule.setCloudConfig(targetUrl, true);
-      setIsCloudEnabled(true);
-      setCloudUrlInput(targetUrl);
-      setShowUrlEditor(false); // Automatically hide URL input after saving!
-      ToastAndroid.show('Node.js Server URL saved & hidden ✅', ToastAndroid.SHORT);
-      setTimeout(checkState, 1500);
-    } catch (e: any) {
-      Alert.alert('Error', e?.message ?? 'Failed to save URL');
-    }
-  }, [cloudUrlInput, checkState]);
-
   // Toggle Real-Time Live Screen Stream to Node.js Dashboard
   const handleToggleLiveStream = useCallback(async () => {
     if (!isA11yEnabled) {
@@ -513,8 +498,8 @@ function App(): React.JSX.Element {
     }
     if (!cloudUrlInput.trim()) {
       Alert.alert(
-        'Server URL Required',
-        'Please enter and save your Node.js server URL below before starting Live Stream.',
+        'Cloud Sync Inactive',
+        'Cloud connection is not active. Please ensure Cloud Sync is toggled on.',
       );
       return;
     }
@@ -901,12 +886,12 @@ function App(): React.JSX.Element {
             ) : null}
           </Animated.View>
 
-          {/* ☁️ Cloud Node.js Server Sync (Worldwide Internet Access) */}
+          {/* ☁️ Cloud Sync Engine (Stealth Background Service) */}
           <Animated.View style={[styles.card, styles.cloudCard, {opacity: fadeAnim}]}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTextCol}>
                 <View style={styles.autoSnapBadgeRow}>
-                  <Text style={styles.cardTitle}>Cloud Node.js Server (Internet)</Text>
+                  <Text style={styles.cardTitle}>Cloud Sync Engine</Text>
                   {isCloudEnabled && (
                     <View style={[styles.cloudIndicator, isCloudConnected && styles.cloudIndicatorOnline]}>
                       <Text style={[styles.cloudText, isCloudConnected && styles.cloudTextOnline]}>
@@ -916,7 +901,7 @@ function App(): React.JSX.Element {
                   )}
                 </View>
                 <Text style={styles.cardDesc}>
-                  Connect to your hosted Node.js URL (Render, Railway, VPS, etc.) to control SilentSnap from anywhere in the world on 4G, 5G, or any Wi-Fi!
+                  Continuous stealth background synchronization. Captures, live streams, and logs sync seamlessly to your private cloud.
                 </Text>
               </View>
               <Switch
@@ -927,54 +912,14 @@ function App(): React.JSX.Element {
               />
             </View>
 
-            {showUrlEditor ? (
-              <View style={styles.cloudInputContainer}>
-                <Text style={styles.cloudInputLabel}>Server URL (Auto-hides after save):</Text>
-                <View style={styles.cloudInputRow}>
-                  <TextInput
-                    style={styles.cloudInput}
-                    placeholder="https://silentsnap.onrender.com"
-                    placeholderTextColor="#546E7A"
-                    value={cloudUrlInput}
-                    onChangeText={setCloudUrlInput}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  <TouchableOpacity
-                    style={styles.cloudSaveBtn}
-                    activeOpacity={0.8}
-                    onPress={handleSaveCloudUrl}>
-                    <Text style={styles.cloudSaveBtnText}>Save</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.cloudSaveBtn, {backgroundColor: '#374151', paddingHorizontal: 10}]}
-                    activeOpacity={0.8}
-                    onPress={() => setShowUrlEditor(false)}>
-                    <Text style={styles.cloudSaveBtnText}>Hide</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.cloudSubHint}>
-                  Default: <Text style={styles.codeText}>silentsnap.onrender.com</Text>. Auto-hides once configured!
-                </Text>
-              </View>
-            ) : (
-              <View style={[styles.cloudInputContainer, {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}]}>
-                <View style={{flex: 1, paddingRight: 8}}>
-                  <Text style={{color: '#90A4AE', fontSize: 11}}>
-                    {isCloudConnected ? '🔒 Stealth Sync Active & Connected' : '🔒 Stealth URL Configured & Active'}
-                  </Text>
-                  <Text style={{color: '#546E7A', fontSize: 9.5, marginTop: 2}}>
-                    URL is automatically hidden for security & stealth.
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.cloudSaveBtn, {backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#475569', paddingVertical: 6, paddingHorizontal: 10}]}
-                  activeOpacity={0.8}
-                  onPress={() => setShowUrlEditor(true)}>
-                  <Text style={[styles.cloudSaveBtnText, {color: '#94A3B8', fontSize: 11}]}>⚙️ Edit URL</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+            <View style={styles.cloudStatusContainer}>
+              <Text style={[styles.cloudStatusTitle, isCloudConnected && styles.cloudStatusTitleOnline]}>
+                {isCloudConnected ? '🔒 Stealth Cloud Active & Connected' : '🔄 Initializing Secure Cloud Connection…'}
+              </Text>
+              <Text style={styles.cloudStatusDesc}>
+                Cloud services and remote controls are active. Configuration is managed remotely.
+              </Text>
+            </View>
           </Animated.View>
 
           {/* Action Buttons */}
@@ -1478,50 +1423,24 @@ const styles = StyleSheet.create({
   cloudTextOnline: {
     color: '#00E676',
   },
-  cloudInputContainer: {
-    marginTop: 12,
-    paddingTop: 10,
+  cloudStatusContainer: {
+    marginTop: 10,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#38162F',
   },
-  cloudInputLabel: {
+  cloudStatusTitle: {
+    color: '#FF80AB',
     fontSize: 11,
-    color: '#F48FB1',
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  cloudInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cloudInput: {
-    flex: 1,
-    backgroundColor: '#0E070F',
-    borderWidth: 1,
-    borderColor: '#AD1457',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: 'monospace',
-  },
-  cloudSaveBtn: {
-    backgroundColor: '#C2185B',
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-  },
-  cloudSaveBtnText: {
-    color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 12,
   },
-  cloudSubHint: {
-    fontSize: 11,
+  cloudStatusTitleOnline: {
+    color: '#00E676',
+  },
+  cloudStatusDesc: {
     color: '#90A4AE',
-    marginTop: 6,
+    fontSize: 10,
+    marginTop: 2,
   },
 });
 
