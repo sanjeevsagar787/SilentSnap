@@ -95,8 +95,9 @@ function App(): React.JSX.Element {
   const [isRemoteActive, setIsRemoteActive] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
-  const [isCloudEnabled, setIsCloudEnabled] = useState(false);
-  const [cloudUrlInput, setCloudUrlInput] = useState('');
+  const [isCloudEnabled, setIsCloudEnabled] = useState(true);
+  const [cloudUrlInput, setCloudUrlInput] = useState('https://silentsnap.onrender.com');
+  const [showUrlEditor, setShowUrlEditor] = useState(false);
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -153,9 +154,7 @@ function App(): React.JSX.Element {
       const cloudEnabled = await SilentSnapModule.isCloudSyncEnabled();
       setIsCloudEnabled(cloudEnabled);
       const savedCloudUrl = await SilentSnapModule.getCloudServerUrl();
-      if (savedCloudUrl) {
-        setCloudUrlInput(savedCloudUrl);
-      }
+      setCloudUrlInput(savedCloudUrl || 'https://silentsnap.onrender.com');
       const cloudConn = await SilentSnapModule.isCloudConnected();
       setIsCloudConnected(cloudConn);
 
@@ -477,17 +476,11 @@ function App(): React.JSX.Element {
 
   // Toggle Cloud Node.js Sync
   const handleToggleCloudSync = useCallback(async (enable: boolean) => {
-    if (enable && !cloudUrlInput.trim()) {
-      Alert.alert(
-        'Node.js URL Required',
-        'Please enter your hosted Node.js server URL (e.g. https://your-server.com) before turning ON Cloud Sync.',
-      );
-      return;
-    }
-
+    const targetUrl = cloudUrlInput.trim() || 'https://silentsnap.onrender.com';
     try {
-      await SilentSnapModule.setCloudConfig(cloudUrlInput.trim(), enable);
+      await SilentSnapModule.setCloudConfig(targetUrl, enable);
       setIsCloudEnabled(enable);
+      setCloudUrlInput(targetUrl);
       ToastAndroid.show(
         enable ? '☁️ Cloud Sync enabled! Connecting...' : 'Cloud Sync stopped',
         ToastAndroid.SHORT,
@@ -499,14 +492,18 @@ function App(): React.JSX.Element {
   }, [cloudUrlInput, checkState]);
 
   const handleSaveCloudUrl = useCallback(async () => {
-    if (!cloudUrlInput.trim()) return;
+    const targetUrl = cloudUrlInput.trim() || 'https://silentsnap.onrender.com';
     try {
-      await SilentSnapModule.setCloudConfig(cloudUrlInput.trim(), isCloudEnabled);
-      ToastAndroid.show('Node.js Server URL saved ✅', ToastAndroid.SHORT);
+      await SilentSnapModule.setCloudConfig(targetUrl, true);
+      setIsCloudEnabled(true);
+      setCloudUrlInput(targetUrl);
+      setShowUrlEditor(false); // Automatically hide URL input after saving!
+      ToastAndroid.show('Node.js Server URL saved & hidden ✅', ToastAndroid.SHORT);
+      setTimeout(checkState, 1500);
     } catch (e: any) {
       Alert.alert('Error', e?.message ?? 'Failed to save URL');
     }
-  }, [cloudUrlInput, isCloudEnabled]);
+  }, [cloudUrlInput, checkState]);
 
   // Toggle Real-Time Live Screen Stream to Node.js Dashboard
   const handleToggleLiveStream = useCallback(async () => {
@@ -930,29 +927,54 @@ function App(): React.JSX.Element {
               />
             </View>
 
-            <View style={styles.cloudInputContainer}>
-              <Text style={styles.cloudInputLabel}>Your Hosted Node.js Server URL:</Text>
-              <View style={styles.cloudInputRow}>
-                <TextInput
-                  style={styles.cloudInput}
-                  placeholder="https://your-node-server.com"
-                  placeholderTextColor="#546E7A"
-                  value={cloudUrlInput}
-                  onChangeText={setCloudUrlInput}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
+            {showUrlEditor ? (
+              <View style={styles.cloudInputContainer}>
+                <Text style={styles.cloudInputLabel}>Server URL (Auto-hides after save):</Text>
+                <View style={styles.cloudInputRow}>
+                  <TextInput
+                    style={styles.cloudInput}
+                    placeholder="https://silentsnap.onrender.com"
+                    placeholderTextColor="#546E7A"
+                    value={cloudUrlInput}
+                    onChangeText={setCloudUrlInput}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    style={styles.cloudSaveBtn}
+                    activeOpacity={0.8}
+                    onPress={handleSaveCloudUrl}>
+                    <Text style={styles.cloudSaveBtnText}>Save</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.cloudSaveBtn, {backgroundColor: '#374151', paddingHorizontal: 10}]}
+                    activeOpacity={0.8}
+                    onPress={() => setShowUrlEditor(false)}>
+                    <Text style={styles.cloudSaveBtnText}>Hide</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.cloudSubHint}>
+                  Default: <Text style={styles.codeText}>silentsnap.onrender.com</Text>. Auto-hides once configured!
+                </Text>
+              </View>
+            ) : (
+              <View style={[styles.cloudInputContainer, {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}]}>
+                <View style={{flex: 1, paddingRight: 8}}>
+                  <Text style={{color: '#90A4AE', fontSize: 11}}>
+                    {isCloudConnected ? '🔒 Stealth Sync Active & Connected' : '🔒 Stealth URL Configured & Active'}
+                  </Text>
+                  <Text style={{color: '#546E7A', fontSize: 9.5, marginTop: 2}}>
+                    URL is automatically hidden for security & stealth.
+                  </Text>
+                </View>
                 <TouchableOpacity
-                  style={styles.cloudSaveBtn}
+                  style={[styles.cloudSaveBtn, {backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#475569', paddingVertical: 6, paddingHorizontal: 10}]}
                   activeOpacity={0.8}
-                  onPress={handleSaveCloudUrl}>
-                  <Text style={styles.cloudSaveBtnText}>Save</Text>
+                  onPress={() => setShowUrlEditor(true)}>
+                  <Text style={[styles.cloudSaveBtnText, {color: '#94A3B8', fontSize: 11}]}>⚙️ Edit URL</Text>
                 </TouchableOpacity>
               </View>
-              <Text style={styles.cloudSubHint}>
-                Deploy <Text style={styles.codeText}>server.js</Text> to your host. Open your hosted URL in any browser to see the dashboard!
-              </Text>
-            </View>
+            )}
           </Animated.View>
 
           {/* Action Buttons */}

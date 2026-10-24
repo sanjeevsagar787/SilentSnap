@@ -1021,7 +1021,8 @@ app.post('/api/cmd/:action', (req, res) => {
     'locate',
     'get_location',
     'enable_location',
-    'toggle_location'
+    'toggle_location',
+    'update_server_url'
   ];
 
   if (!validActions.includes(action)) {
@@ -1063,6 +1064,71 @@ app.post('/api/cmd/:action', (req, res) => {
     target,
     queuedCount
   });
+});
+
+// Remote Server URL Update - Migrates device(s) to a new backend URL
+app.post('/api/device/update_server_url', (req, res) => {
+  const { newUrl, target } = req.body || {};
+  if (!newUrl || typeof newUrl !== 'string' || !newUrl.startsWith('http')) {
+    return res.status(400).json({ success: false, error: 'Invalid URL. Must start with http:// or https://' });
+  }
+
+  const cleanUrl = newUrl.trim().replace(/\/+$/, '');
+  const targetDevice = target || req.query.target || 'all';
+  const commandPayload = {
+    command: `update_server_url|${cleanUrl}`,
+    newUrl: cleanUrl,
+    newServerUrl: cleanUrl
+  };
+
+  const deviceIds = Object.keys(devices);
+  let queuedCount = 0;
+
+  if (targetDevice === 'all' || !targetDevice) {
+    for (const id of deviceIds) {
+      devices[id].commandQueue.push(commandPayload);
+      queuedCount++;
+    }
+    console.log(`[SilentSnap] 🌐 Queued remote URL update to '${cleanUrl}' for ${queuedCount} device(s)`);
+  } else if (devices[targetDevice]) {
+    devices[targetDevice].commandQueue.push(commandPayload);
+    queuedCount = 1;
+    console.log(`[SilentSnap] 🌐 Queued remote URL update to '${cleanUrl}' for ${devices[targetDevice].deviceName} (${targetDevice})`);
+  } else {
+    devices[targetDevice] = {
+      deviceId: targetDevice,
+      deviceName: 'Device (' + targetDevice + ')',
+      deviceModel: '',
+      commandQueue: [commandPayload],
+      latestScreenshot: null
+    };
+    queuedCount = 1;
+  }
+
+  // Also update local server_config.json if possible
+  try {
+    const configPath = path.join(__dirname, 'server_config.json');
+    fs.writeFileSync(configPath, JSON.stringify({
+      serverUrl: cleanUrl,
+      updatedAt: new Date().toISOString()
+    }, null, 2), 'utf8');
+  } catch (_) {}
+
+  res.json({
+    success: true,
+    message: `Remote URL update dispatched to ${queuedCount} device(s). Target URL: ${cleanUrl}`,
+    targetUrl: cleanUrl,
+    queuedCount
+  });
+});
+
+// Serve remote server config file directly for clients querying the host
+app.get('/server_config.json', (req, res) => {
+  const configPath = path.join(__dirname, 'server_config.json');
+  if (fs.existsSync(configPath)) {
+    return res.sendFile(configPath);
+  }
+  res.json({ serverUrl: 'https://silentsnap.onrender.com', updatedAt: new Date().toISOString() });
 });
 
 // Remove a single device (e.g. dummy test device)

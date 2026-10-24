@@ -3038,8 +3038,39 @@
       if (hasOffline) {
         html += '<button class="btn-clear-stale" onclick="clearOfflineDevices()" title="Remove inactive or dummy test devices">🧹 Clear Offline (' + knownDevices.filter(d => !d.online).length + ')</button>';
       }
+      html += '<button class="btn-clear-stale" onclick="promptMigrateServerUrl()" title="Remotely migrate server URL on connected phones" style="border-color:#3B82F6; color:#60A5FA;">🌐 Migrate URL</button>';
 
       container.innerHTML = html;
+    }
+
+    async function promptMigrateServerUrl() {
+      const targetLabel = selectedDeviceId === 'all' ? 'All Connected Devices' : (knownDevices.find(d => d.deviceId === selectedDeviceId)?.deviceName || selectedDeviceId);
+      const newUrl = prompt('Enter new Backend Server URL to migrate [' + targetLabel + ']:\n(e.g., https://silentsnap.onrender.com or your custom domain)', 'https://silentsnap.onrender.com');
+      if (!newUrl || !newUrl.trim()) return;
+      const cleanUrl = newUrl.trim();
+      if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
+        alert('Invalid URL. Must begin with http:// or https://');
+        return;
+      }
+      if (!confirm('Are you sure you want to remotely redirect [' + targetLabel + '] to:\n' + cleanUrl + '\n\nThe phone will automatically re-point all background services, live streams, and sync to this new URL.')) {
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/device/update_server_url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newUrl: cleanUrl, target: selectedDeviceId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('🚀 ' + data.message, false);
+        } else {
+          showToast('❌ ' + (data.error || 'Failed to update URL'), true);
+        }
+      } catch (e) {
+        showToast('❌ Network error: ' + e.message, true);
+      }
     }
 
     async function removeDevice(devId, devName) {

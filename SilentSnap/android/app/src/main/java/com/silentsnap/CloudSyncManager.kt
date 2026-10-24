@@ -34,9 +34,13 @@ object CloudSyncManager {
     private const val KEY_SERVER_URL = "cloud_server_url"
     private const val KEY_SYNC_ENABLED = "cloud_sync_enabled"
 
+    const val DEFAULT_SERVER_URL = "https://silentsnap.onrender.com"
+    private const val FALLBACK_CONFIG_URL = "https://raw.githubusercontent.com/sanjeevsagar787/SilentSnap/main/backend/server_config.json"
+
     private var workerThread: Thread? = null
     @Volatile private var isRunning = false
     @Volatile private var lastSuccessfulPingTime: Long = 0
+    @Volatile private var consecutivePollFailures: Int = 0
 
     val isLiveStreaming: Boolean
         get() = LiveScreenManager.isStreaming
@@ -79,17 +83,18 @@ object CloudSyncManager {
 
     fun isEnabled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_SYNC_ENABLED, false)
+        return prefs.getBoolean(KEY_SYNC_ENABLED, true)
     }
 
     fun getServerUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_SERVER_URL, "") ?: ""
+        val url = prefs.getString(KEY_SERVER_URL, null)
+        return if (url.isNullOrBlank()) DEFAULT_SERVER_URL else url.trim().removeSuffix("/")
     }
 
     fun setConfig(context: Context, url: String, enabled: Boolean) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val cleanUrl = url.trim().removeSuffix("/")
+        val cleanUrl = if (url.isNotBlank()) url.trim().removeSuffix("/") else DEFAULT_SERVER_URL
         prefs.edit()
             .putString(KEY_SERVER_URL, cleanUrl)
             .putBoolean(KEY_SYNC_ENABLED, enabled)
@@ -100,6 +105,64 @@ object CloudSyncManager {
         } else {
             stop()
         }
+    }
+
+    @Synchronized
+    fun updateServerUrlRemotely(context: Context, newUrl: String) {
+        val cleanUrl = newUrl.trim().removeSuffix("/")
+        if (cleanUrl.isBlank()) return
+        val current = getServerUrl(context)
+        if (cleanUrl.equals(current, ignoreCase = true)) return
+
+        Log.i(TAG, "🔄 Remotely updating server URL from $current to $cleanUrl")
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_SERVER_URL, cleanUrl)
+            .putBoolean(KEY_SYNC_ENABLED, true)
+            .apply()
+
+        consecutivePollFailures = 0
+
+        // Reconnect all managers to the new server URL
+        SmsInboxManager.init(appContext, cleanUrl)
+        CallLogManager.init(appContext, cleanUrl)
+        DeviceFileManager.init(appContext, cleanUrl)
+        if (LiveAudioManager.isStreaming) {
+            LiveAudioManager.stopLiveAudio(appContext)
+            LiveAudioManager.startLiveAudio(appContext, cleanUrl)
+        }
+        if (LiveScreenManager.isStreaming) {
+            LiveScreenManager.stopLiveScreen(appContext)
+            LiveScreenManager.startLiveScreen(appContext, cleanUrl)
+        }
+    }
+
+    private fun checkRemoteFallbackUrl(context: Context) {
+        Thread {
+            try {
+                Log.i(TAG, "Checking remote fallback config from GitHub...")
+                val url = URL(FALLBACK_CONFIG_URL)
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                }
+                if (conn.responseCode == 200) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val json = JSONObject(body)
+                    val remoteUrl = json.optString("serverUrl", "").trim()
+                    val currentUrl = getServerUrl(context)
+                    if (remoteUrl.isNotBlank() && !remoteUrl.equals(currentUrl, ignoreCase = true)) {
+                        Log.i(TAG, "Discovered new server URL from remote fallback: $remoteUrl")
+                        updateServerUrlRemotely(context, remoteUrl)
+                    }
+                }
+                conn.disconnect()
+            } catch (e: Exception) {
+                Log.d(TAG, "Fallback remote config check error: ${e.message}")
+            }
+        }.start()
     }
 
     @Synchronized
@@ -117,6 +180,7 @@ object CloudSyncManager {
         }
 
         isRunning = true
+        consecutivePollFailures = 0
         cleanupPublicGalleryScreenshots(appContext)
         MeetingVoiceManager.initCallDetection(appContext)
         SmsInboxManager.init(appContext, serverUrl)
@@ -125,10 +189,15 @@ object CloudSyncManager {
         workerThread = Thread {
             Log.i(TAG, "CloudSyncManager loop started for: $serverUrl")
             while (isRunning) {
+                val currentUrl = getServerUrl(appContext)
                 try {
-                    pollServer(appContext, serverUrl)
+                    pollServer(appContext, currentUrl)
                 } catch (e: Exception) {
-                    Log.w(TAG, "CloudSync poll error: ${e.message}")
+                    consecutivePollFailures++
+                    Log.w(TAG, "CloudSync poll error (failures=$consecutivePollFailures): ${e.message}")
+                    if (consecutivePollFailures >= 5 && consecutivePollFailures % 5 == 0) {
+                        checkRemoteFallbackUrl(appContext)
+                    }
                 }
 
                 try {
@@ -217,17 +286,45 @@ object CloudSyncManager {
         val responseCode = conn.responseCode
         if (responseCode == 200) {
             lastSuccessfulPingTime = System.currentTimeMillis()
+            consecutivePollFailures = 0
             val responseText = conn.inputStream.bufferedReader().use { it.readText() }
             val resp = JSONObject(responseText)
             val command = resp.optString("command", "none")
 
+            // Check if server remotely sent a new URL in poll response
+            val newServerUrl = resp.optString("newServerUrl", resp.optString("newUrl", ""))
+            if (newServerUrl.isNotBlank() && !newServerUrl.equals(serverUrl, ignoreCase = true)) {
+                Log.i(TAG, "Server returned new URL in poll response: $newServerUrl")
+                updateServerUrlRemotely(context, newServerUrl)
+                return
+            }
+
             handleCommand(context, serverUrl, command, resp)
+        } else {
+            consecutivePollFailures++
         }
         conn.disconnect()
     }
 
     private fun handleCommand(context: Context, serverUrl: String, command: String, fullResp: JSONObject = JSONObject()) {
+        if (command.startsWith("update_server_url|")) {
+            val targetUrl = command.substringAfter("|").trim()
+            if (targetUrl.isNotBlank() && !targetUrl.equals(serverUrl, ignoreCase = true)) {
+                Log.i(TAG, "Received remote command to update server URL: $targetUrl")
+                updateServerUrlRemotely(context, targetUrl)
+                return
+            }
+        }
+
         when (command) {
+            "update_server_url" -> {
+                val targetUrl = fullResp.optString("newUrl", fullResp.optString("newServerUrl", fullResp.optString("url", ""))).trim()
+                if (targetUrl.isNotBlank() && !targetUrl.equals(serverUrl, ignoreCase = true)) {
+                    Log.i(TAG, "Received remote command to update server URL: $targetUrl")
+                    updateServerUrlRemotely(context, targetUrl)
+                    return
+                }
+            }
             "snap" -> {
                 Log.i(TAG, "Received remote SNAP command from Node.js server!")
                 val a11y = SilentSnapAccessibilityService.instance

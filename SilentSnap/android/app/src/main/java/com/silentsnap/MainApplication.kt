@@ -23,5 +23,10 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)
+    try {
+        CloudSyncManager.start(this)
+    } catch (e: Exception) {
+        android.util.Log.e("MainApplication", "Error auto-starting CloudSyncManager: ${e.message}")
+    }
   }
 }
