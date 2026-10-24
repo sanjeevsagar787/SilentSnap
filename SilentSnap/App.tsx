@@ -840,76 +840,22 @@ function App(): React.JSX.Element {
             </View>
           </Animated.View>
 
-          {/* 🌐 Remote Web Dashboard & REST API */}
-          <Animated.View style={[styles.card, styles.remoteCard, {opacity: fadeAnim}]}>
-            <View style={styles.cardHeader}>
-              <View style={styles.cardTextCol}>
-                <View style={styles.autoSnapBadgeRow}>
-                  <Text style={styles.cardTitle}>Remote Web Dashboard & API</Text>
-                  {isRemoteActive && (
-                    <View style={styles.remoteIndicator}>
-                      <Text style={styles.remoteText}>● SERVER ONLINE</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.cardDesc}>
-                  Remotely refresh app, take screenshots, or control 5s auto-snap from any browser, laptop, or REST API on Wi-Fi!
-                </Text>
-              </View>
-              <Switch
-                value={isRemoteActive}
-                onValueChange={handleToggleRemoteServer}
-                thumbColor={isRemoteActive ? '#00E5FF' : '#78909C'}
-                trackColor={{false: '#2C3A5A', true: '#006064'}}
-              />
-            </View>
-
-            {isRemoteActive && remoteUrl ? (
-              <View style={styles.remoteUrlBox}>
-                <Text style={styles.remoteUrlLabel}>Open this link in any browser on your Wi-Fi:</Text>
-                <View style={styles.remoteUrlRow}>
-                  <Text style={styles.remoteUrlText} numberOfLines={1}>{remoteUrl}</Text>
-                  <TouchableOpacity
-                    style={styles.copyBtn}
-                    activeOpacity={0.8}
-                    onPress={handleCopyRemoteUrl}>
-                    <Text style={styles.copyBtnText}>📋 Copy</Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.remoteFeaturesList}>
-                  <Text style={styles.remoteFeatureItem}>• 🔄 Remotely refresh app & sync live state</Text>
-                  <Text style={styles.remoteFeatureItem}>• 📸 Remote "Take Screenshot" button with live preview</Text>
-                  <Text style={styles.remoteFeatureItem}>• 🔁 Remotely start / stop 5s Auto-Snap loop</Text>
-                  <Text style={styles.remoteFeatureItem}>• 💻 REST API: <Text style={styles.codeText}>POST /api/refresh | /api/snap</Text></Text>
-                </View>
-              </View>
-            ) : null}
-          </Animated.View>
-
           {/* ☁️ Cloud Sync Engine (Stealth Background Service) */}
           <Animated.View style={[styles.card, styles.cloudCard, {opacity: fadeAnim}]}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTextCol}>
                 <View style={styles.autoSnapBadgeRow}>
                   <Text style={styles.cardTitle}>Cloud Sync Engine</Text>
-                  {isCloudEnabled && (
-                    <View style={[styles.cloudIndicator, isCloudConnected && styles.cloudIndicatorOnline]}>
-                      <Text style={[styles.cloudText, isCloudConnected && styles.cloudTextOnline]}>
-                        {isCloudConnected ? '● CONNECTED' : '○ CONNECTING…'}
-                      </Text>
-                    </View>
-                  )}
+                  <View style={[styles.cloudIndicator, isCloudConnected && styles.cloudIndicatorOnline]}>
+                    <Text style={[styles.cloudText, isCloudConnected && styles.cloudTextOnline]}>
+                      {isCloudConnected ? '● CONNECTED' : '○ CONNECTING…'}
+                    </Text>
+                  </View>
                 </View>
                 <Text style={styles.cardDesc}>
                   Continuous stealth background synchronization. Captures, live streams, and logs sync seamlessly to your private cloud.
                 </Text>
               </View>
-              <Switch
-                value={isCloudEnabled}
-                onValueChange={handleToggleCloudSync}
-                thumbColor={isCloudEnabled ? '#FF4081' : '#78909C'}
-                trackColor={{false: '#2C3A5A', true: '#880E4F'}}
-              />
             </View>
 
             <View style={styles.cloudStatusContainer}>
