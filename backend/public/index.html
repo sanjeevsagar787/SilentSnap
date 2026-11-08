@@ -172,6 +172,64 @@
       background: rgba(239, 68, 68, 0.4);
       color: #FF8A80;
     }
+    .btn-retry-tab {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34D399;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-left: 6px;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .btn-retry-tab:hover {
+      background: #10B981;
+      color: #FFF;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+    }
+    .btn-retry-tab.spinning {
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    .btn-rename-tab {
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      opacity: 0.65;
+      cursor: pointer;
+      margin-left: 4px;
+      transition: all 0.2s;
+    }
+    .btn-rename-tab:hover {
+      opacity: 1;
+      background: rgba(59, 130, 246, 0.35);
+      color: #60A5FA;
+    }
+    .btn-retry-all-bar {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #10B981, #059669);
+      color: #FFF;
+      border: 1px solid #34D399;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+    }
+    .btn-retry-all-bar:hover {
+      background: linear-gradient(135deg, #059669, #047857);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+      transform: translateY(-1px);
+    }
 
     .btn-clear-stale {
       padding: 5px 12px;
@@ -1986,7 +2044,10 @@
 
     <!-- Connected Devices Selector Bar -->
     <div class="device-bar-wrap">
-      <span class="device-bar-label">Active Phones:</span>
+      <div style="display:flex; align-items:center; gap:10px; margin-right:4px;">
+        <span class="device-bar-label">📱 Saved Devices:</span>
+        <button class="btn-retry-all-bar" onclick="retryAllDevices()" title="Send wake-up signal to activate all registered devices">⚡ Retry / Wake All</button>
+      </div>
       <div class="device-tabs" id="deviceTabs">
         <div class="dev-tab active" onclick="selectDevice('all')">
           <span class="dev-dot online"></span>
@@ -2052,6 +2113,7 @@
         <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
       </div>
       <div class="button-group">
+        <button class="btn-sync" id="btnRetryActive" onclick="retrySelectedDevice()" style="background:linear-gradient(135deg, #10B981, #059669); border:1px solid #34D399; color:#FFF; font-weight:700; box-shadow:0 0 12px rgba(16,185,129,0.35);">⚡ Retry / Activate Device</button>
         <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()"
           style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴
           Live Screen Monitor</button>
@@ -3010,6 +3072,16 @@
       }
     }
 
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeQuotes(str) {
+      if (!str) return '';
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
     function renderDeviceTabs() {
       const container = document.getElementById('deviceTabs');
       if (!container) return;
@@ -3017,30 +3089,122 @@
       let html = '';
       // "All Devices" tab
       const isAllActive = (selectedDeviceId === 'all');
+      const onlineCount = knownDevices.filter(d => d.online).length;
       html += '<div class="dev-tab ' + (isAllActive ? 'active' : '') + '" onclick="selectDevice(\'all\')">';
-      html += '  <span class="dev-dot ' + (knownDevices.some(d => d.online) ? 'online' : 'offline') + '"></span>';
-      html += '  <span>🌐 All Devices (' + knownDevices.length + ')</span>';
+      html += '  <span class="dev-dot ' + (onlineCount > 0 ? 'online' : 'offline') + '"></span>';
+      html += '  <span>🌐 All Devices (' + knownDevices.length + ' saved, ' + onlineCount + ' active)</span>';
       html += '</div>';
 
-      const hasOffline = knownDevices.some(d => !d.online);
-
-      // Tabs for each individual connected phone
+      // Tabs for each individual connected/registered phone
       for (let i = 0; i < knownDevices.length; i++) {
         const d = knownDevices[i];
         const isActive = (selectedDeviceId === d.deviceId);
-        html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + d.deviceId + '\')">';
-        html += '  <span class="dev-dot ' + (d.online ? 'online' : 'offline') + '"></span>';
-        html += '  <span>📱 ' + (d.deviceName || d.deviceId) + (d.online ? ' (Online)' : '') + '</span>';
-        html += '  <span class="tab-close" onclick="event.stopPropagation(); removeDevice(\'' + d.deviceId + '\', \'' + (d.deviceName || d.deviceId) + '\')" title="Remove this device from list">✕</span>';
+        const displayName = escapeHtml(d.deviceName || d.deviceId);
+        const isOnline = Boolean(d.online);
+
+        let statusText = isOnline ? 'Online' : 'Offline';
+        if (!isOnline && d.secondsSinceLastSeen) {
+          const mins = Math.round(d.secondsSinceLastSeen / 60);
+          if (mins < 60) statusText = mins + 'm ago';
+          else statusText = Math.round(mins / 60) + 'h ago';
+        }
+
+        html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + d.deviceId + '\')" title="Device ID: ' + d.deviceId + ' • Model: ' + (d.deviceModel || 'Unknown') + '">';
+        html += '  <span class="dev-dot ' + (isOnline ? 'online' : 'offline') + '"></span>';
+        html += '  <span>📱 ' + displayName + ' <small style="opacity:0.75; font-size:11px;">(' + statusText + ')</small></span>';
+        html += '  <span class="btn-rename-tab" onclick="event.stopPropagation(); renameDevice(\'' + d.deviceId + '\', \'' + escapeQuotes(d.deviceName || '') + '\')" title="Rename this device">✏️</span>';
+        html += '  <button class="btn-retry-tab" onclick="event.stopPropagation(); retryDevice(\'' + d.deviceId + '\', event)" title="Send activation/wake-up signal">🔄 Retry</button>';
+        html += '  <span class="tab-close" onclick="event.stopPropagation(); removeDevice(\'' + d.deviceId + '\', \'' + escapeQuotes(d.deviceName || d.deviceId) + '\')" title="Remove this device from saved registry">✕</span>';
         html += '</div>';
       }
 
-      if (hasOffline) {
+      if (hasOffline && knownDevices.length > 1) {
         html += '<button class="btn-clear-stale" onclick="clearOfflineDevices()" title="Remove inactive or dummy test devices">🧹 Clear Offline (' + knownDevices.filter(d => !d.online).length + ')</button>';
       }
       html += '<button class="btn-clear-stale" onclick="promptMigrateServerUrl()" title="Remotely migrate server URL on connected phones" style="border-color:#3B82F6; color:#60A5FA;">🌐 Migrate URL</button>';
 
       container.innerHTML = html;
+    }
+
+    async function retryDevice(devId, event) {
+      if (event) {
+        event.stopPropagation();
+        const btn = event.currentTarget;
+        if (btn) btn.classList.add('spinning');
+        setTimeout(() => { if (btn) btn.classList.remove('spinning'); }, 2500);
+      }
+      const found = knownDevices.find(d => d.deviceId === devId);
+      const name = found ? found.deviceName : devId;
+      showToast('⚡ Sending activation & wake signal to "' + name + '"...', false);
+
+      try {
+        const res = await fetch('/api/devices/' + encodeURIComponent(devId) + '/retry', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || 'Activation queued! Device will sync on next poll.', false);
+        startFastPolling();
+      } catch (e) {
+        showToast('Error retrying device: ' + e.message, true);
+      }
+    }
+
+    async function retryAllDevices() {
+      showToast('⚡ Broadcasting activation signal to all saved devices...', false);
+      try {
+        const res = await fetch('/api/devices/retry-all', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || 'Activation signals broadcasted!', false);
+        startFastPolling();
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function retrySelectedDevice() {
+      if (selectedDeviceId === 'all') {
+        return retryAllDevices();
+      }
+      return retryDevice(selectedDeviceId);
+    }
+
+    async function renameDevice(devId, oldName) {
+      const current = oldName || devId;
+      const newName = prompt('Enter a new display name for this device:', current);
+      if (!newName || !newName.trim() || newName.trim() === current) return;
+
+      try {
+        const res = await fetch('/api/devices/' + encodeURIComponent(devId) + '/name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: newName.trim() })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('Device name saved: "' + data.deviceName + '"', false);
+          const found = knownDevices.find(d => d.deviceId === devId);
+          if (found) found.deviceName = data.deviceName;
+          renderDeviceTabs();
+          updateTargetIndicator();
+        } else {
+          showToast(data.error || 'Failed to rename device', true);
+        }
+      } catch (e) {
+        showToast('Error renaming device: ' + e.message, true);
+      }
+    }
+
+    function startFastPolling() {
+      let attempts = 0;
+      const pollTimer = setInterval(async function() {
+        attempts++;
+        try {
+          const r = await fetch('/api/status?deviceId=' + encodeURIComponent(selectedDeviceId));
+          const d = await r.json();
+          updateUI(d);
+        } catch (_) {}
+        if (attempts >= 8) {
+          clearInterval(pollTimer);
+        }
+      }, 1500);
     }
 
     async function promptMigrateServerUrl() {
@@ -5088,10 +5252,10 @@
     function updateUI(data) {
       if (!data) return;
 
-      // Update connected devices tabs if devices list changed
+      // Update connected devices tabs if devices list or status changed
       if (data.devices) {
-        const prevJson = JSON.stringify(knownDevices.map(d => ({ id: d.deviceId, on: d.online })));
-        const newJson = JSON.stringify(data.devices.map(d => ({ id: d.deviceId, on: d.online })));
+        const prevJson = JSON.stringify(knownDevices.map(d => ({ id: d.deviceId, on: d.online, name: d.deviceName })));
+        const newJson = JSON.stringify(data.devices.map(d => ({ id: d.deviceId, on: d.online, name: d.deviceName })));
         knownDevices = data.devices;
         if (prevJson !== newJson) {
           renderDeviceTabs();

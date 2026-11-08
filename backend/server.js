@@ -268,9 +268,60 @@ app.use([
   '/api/live-audio'
 ], requireDashboardAuth);
 
-// In-Memory Multi-Device State
-// Map of deviceId -> { deviceId, deviceName, deviceModel, lastSeen, commandQueue, status, latestScreenshot }
+// Persistent Device Registry File (Survives server restarts, sleeps & deploys)
+const DEVICES_FILE = path.join(STORAGE_DIR, 'devices_registry.json');
+
+// Multi-Device State (Loaded & Synced with Persistent Registry)
+// Map of deviceId -> { deviceId, deviceName, deviceModel, lastSeen, commandQueue, status, latestScreenshot, firstSeen, customName }
 const devices = {};
+
+function loadDevicesRegistry() {
+  try {
+    if (fs.existsSync(DEVICES_FILE)) {
+      const data = JSON.parse(fs.readFileSync(DEVICES_FILE, 'utf8'));
+      for (const [id, dev] of Object.entries(data)) {
+        devices[id] = {
+          deviceId: id,
+          deviceName: dev.deviceName || 'Android Device',
+          deviceModel: dev.deviceModel || '',
+          customName: Boolean(dev.customName),
+          firstSeen: dev.firstSeen || Date.now(),
+          lastSeen: dev.lastSeen || null,
+          status: dev.status || {},
+          commandQueue: dev.commandQueue || [],
+          latestScreenshot: dev.latestScreenshot || null
+        };
+      }
+      console.log(`[SilentSnap] 📂 Loaded ${Object.keys(devices).length} saved device(s) from persistent registry.`);
+    }
+  } catch (e) {
+    console.error('[SilentSnap] Error loading devices registry:', e);
+  }
+}
+
+function saveDevicesRegistry() {
+  try {
+    const exportData = {};
+    for (const [id, dev] of Object.entries(devices)) {
+      exportData[id] = {
+        deviceId: id,
+        deviceName: dev.deviceName,
+        deviceModel: dev.deviceModel,
+        customName: Boolean(dev.customName),
+        firstSeen: dev.firstSeen || dev.lastSeen,
+        lastSeen: dev.lastSeen,
+        status: dev.status,
+        latestScreenshot: dev.latestScreenshot
+      };
+    }
+    fs.writeFileSync(DEVICES_FILE, JSON.stringify(exportData, null, 2), 'utf8');
+  } catch (e) {
+    console.error('[SilentSnap] Error saving devices registry:', e);
+  }
+}
+
+// Load existing registered devices on startup
+loadDevicesRegistry();
 
 // Fallback overall latest screenshot
 let globalLatestScreenshot = null;
@@ -558,19 +609,23 @@ app.post('/api/phone/poll', (req, res) => {
   const deviceId = body.deviceId || 'default_device';
   const now = Date.now();
 
-  if (!devices[deviceId]) {
+  const isNew = !devices[deviceId];
+  if (isNew) {
     devices[deviceId] = {
       deviceId,
       deviceName: body.deviceName || 'Android Device',
       deviceModel: body.deviceModel || 'Unknown Model',
       commandQueue: [],
-      latestScreenshot: null
+      latestScreenshot: null,
+      firstSeen: now
     };
     console.log(`[SilentSnap] 📱 New device registered: ${devices[deviceId].deviceName} (${deviceId})`);
   }
 
   const dev = devices[deviceId];
-  dev.deviceName = body.deviceName || dev.deviceName;
+  if (!dev.customName && body.deviceName) {
+    dev.deviceName = body.deviceName;
+  }
   dev.deviceModel = body.deviceModel || dev.deviceModel;
   dev.lastSeen = now;
   dev.status = {
@@ -578,6 +633,7 @@ app.post('/api/phone/poll', (req, res) => {
     deviceTime: body.deviceTime || new Date(now).toLocaleString(),
     lastSeen: new Date(now).toISOString()
   };
+  saveDevicesRegistry();
 
   // Process Multi-Tier Location Data
   const rawIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || '';
@@ -1131,11 +1187,90 @@ app.get('/server_config.json', (req, res) => {
   res.json({ serverUrl: 'https://silentsnap.onrender.com', updatedAt: new Date().toISOString() });
 });
 
+// Retry / Activate a specific device (Pings phone & queues wake-up / sync commands)
+app.post('/api/devices/:deviceId/retry', (req, res) => {
+  const { deviceId } = req.params;
+  const dev = devices[deviceId];
+  if (!dev) {
+    return res.status(404).json({ success: false, error: 'Device not found' });
+  }
+
+  // Clear previous duplicates and queue fresh activation sequence
+  dev.commandQueue = dev.commandQueue || [];
+  if (!dev.commandQueue.includes('refresh')) dev.commandQueue.push('refresh');
+  if (!dev.commandQueue.includes('sync_all')) dev.commandQueue.push('sync_all');
+  if (!dev.commandQueue.includes('snap')) dev.commandQueue.push('snap');
+  dev.lastRetryTime = Date.now();
+
+  console.log(`[SilentSnap] ⚡ Activation / Retry command queued for ${dev.deviceName} (${deviceId})`);
+  res.json({
+    success: true,
+    message: `Activation signal sent to "${dev.deviceName}". Device will sync on next poll.`,
+    deviceId,
+    deviceName: dev.deviceName,
+    queuedCommands: dev.commandQueue
+  });
+});
+
+// Retry / Activate All Devices at once
+app.post('/api/devices/retry-all', (req, res) => {
+  const now = Date.now();
+  let count = 0;
+  for (const [id, dev] of Object.entries(devices)) {
+    dev.commandQueue = dev.commandQueue || [];
+    if (!dev.commandQueue.includes('refresh')) dev.commandQueue.push('refresh');
+    if (!dev.commandQueue.includes('sync_all')) dev.commandQueue.push('sync_all');
+    if (!dev.commandQueue.includes('snap')) dev.commandQueue.push('snap');
+    dev.lastRetryTime = now;
+    count++;
+  }
+  console.log(`[SilentSnap] ⚡ Mass Activation / Retry command queued for all ${count} device(s)`);
+  res.json({
+    success: true,
+    message: `Activation signal broadcasted to all ${count} registered device(s).`,
+    devicesCount: count
+  });
+});
+
+// Rename / Customize Device Name (Permanently saved)
+app.post('/api/devices/:deviceId/name', (req, res) => {
+  const { deviceId } = req.params;
+  const { name } = req.body || {};
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ success: false, error: 'Valid device name required' });
+  }
+
+  const trimmed = name.trim();
+  if (devices[deviceId]) {
+    devices[deviceId].deviceName = trimmed;
+    devices[deviceId].customName = true;
+    saveDevicesRegistry();
+    console.log(`[SilentSnap] 🏷️ Renamed device ${deviceId} to "${trimmed}"`);
+    return res.json({ success: true, message: `Device renamed to "${trimmed}"`, deviceName: trimmed });
+  }
+
+  // Create new placeholder if not exists yet
+  devices[deviceId] = {
+    deviceId,
+    deviceName: trimmed,
+    deviceModel: '',
+    customName: true,
+    firstSeen: Date.now(),
+    lastSeen: null,
+    commandQueue: [],
+    status: {},
+    latestScreenshot: null
+  };
+  saveDevicesRegistry();
+  res.json({ success: true, message: `Device registered as "${trimmed}"`, deviceName: trimmed });
+});
+
 // Remove a single device (e.g. dummy test device)
 app.delete('/api/devices/:deviceId', (req, res) => {
   const { deviceId } = req.params;
   if (devices[deviceId]) {
     delete devices[deviceId];
+    saveDevicesRegistry();
     console.log(`[SilentSnap] 🗑️ Removed device: ${deviceId}`);
     return res.json({ success: true, message: `Device removed: ${deviceId}` });
   }
@@ -1153,6 +1288,7 @@ app.post('/api/devices/clear-offline', (req, res) => {
       cleared++;
     }
   }
+  saveDevicesRegistry();
   console.log(`[SilentSnap] 🧹 Cleared ${cleared} offline/dummy device(s)`);
   res.json({ success: true, clearedCount: cleared, message: `Cleared ${cleared} offline device(s)` });
 });
