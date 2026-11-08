@@ -31,8 +31,12 @@ import {
   TextInput,
   Platform,
   PermissionsAndroid,
+  SafeAreaView,
 } from 'react-native';
-import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+
+const SafeAreaProvider = ({children}: {children: React.ReactNode}) => (
+  <View style={{flex: 1, backgroundColor: '#0B0F19'}}>{children}</View>
+);
 
 // ── Native Bridge ────────────────────────────────────────────────────────
 interface ISilentSnapModule {
