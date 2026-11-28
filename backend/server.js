@@ -603,31 +603,41 @@ function resolveIpGeo(ip) {
 // Phone Endpoints (Called by Android devices)
 // ==========================================
 
-// Phone Polling Endpoint (Each phone polls this periodically)
-app.post('/api/phone/poll', (req, res) => {
-  const body = req.body || {};
-  const deviceId = body.deviceId || 'default_device';
-  const now = Date.now();
-
+// Ensure any phone contacting the backend is registered & saved to disk
+function ensureDeviceRegistered(deviceId, deviceName, deviceModel, now) {
   const isNew = !devices[deviceId];
   if (isNew) {
     devices[deviceId] = {
       deviceId,
-      deviceName: body.deviceName || 'Android Device',
-      deviceModel: body.deviceModel || 'Unknown Model',
+      deviceName: deviceName || 'Android Device',
+      deviceModel: deviceModel || 'Unknown Model',
       commandQueue: [],
       latestScreenshot: null,
       firstSeen: now
     };
     console.log(`[SilentSnap] 📱 New device registered: ${devices[deviceId].deviceName} (${deviceId})`);
   }
-
   const dev = devices[deviceId];
-  if (!dev.customName && body.deviceName) {
-    dev.deviceName = body.deviceName;
+  if (!dev.customName && deviceName) {
+    dev.deviceName = deviceName;
   }
-  dev.deviceModel = body.deviceModel || dev.deviceModel;
+  if (deviceModel) {
+    dev.deviceModel = deviceModel;
+  }
   dev.lastSeen = now;
+  if (isNew) {
+    saveDevicesRegistry();
+  }
+  return dev;
+}
+
+// Phone Polling Endpoint (Each phone polls this periodically)
+app.post('/api/phone/poll', (req, res) => {
+  const body = req.body || {};
+  const deviceId = body.deviceId || 'default_device';
+  const now = Date.now();
+
+  const dev = ensureDeviceRegistered(deviceId, body.deviceName, body.deviceModel, now);
   dev.status = {
     ...body,
     deviceTime: body.deviceTime || new Date(now).toLocaleString(),
@@ -727,9 +737,7 @@ app.post('/api/phone/upload', (req, res) => {
   const devId = deviceId || 'default_device';
   const now = Date.now();
 
-  if (devices[devId]) {
-    devices[devId].lastSeen = now;
-  }
+  const dev = ensureDeviceRegistered(devId, deviceName, deviceModel, now);
 
   if (imageBase64) {
     const fname = filename || `snap_${now}.png`;
@@ -740,13 +748,12 @@ app.post('/api/phone/upload', (req, res) => {
     globalLatestScreenshot = fname;
     globalLatestScreenshotBytes = buf;
 
-    if (devices[devId]) {
-      devices[devId].latestScreenshot = fname;
-      devices[devId].latestScreenshotBytes = buf;
-      if (devices[devId].status) {
-        devices[devId].status.lastSavedScreenshot = fname;
-      }
+    dev.latestScreenshot = fname;
+    dev.latestScreenshotBytes = buf;
+    if (dev.status) {
+      dev.status.lastSavedScreenshot = fname;
     }
+    saveDevicesRegistry();
 
     // Save image metadata with device tracking
     const meta = loadImagesMeta();
@@ -770,18 +777,8 @@ app.post('/api/phone/live_frame', (req, res) => {
   const devId = deviceId || 'default_device';
   const now = Date.now();
 
-  if (!devices[devId]) {
-    devices[devId] = {
-      deviceId: devId,
-      deviceName: deviceName || 'Android Device',
-      deviceModel: deviceModel || '',
-      commandQueue: [],
-      latestScreenshot: null
-    };
-  }
-
-  devices[devId].lastSeen = now;
-  devices[devId].lastLiveFrameTime = now;
+  const dev = ensureDeviceRegistered(devId, deviceName, deviceModel, now);
+  dev.lastLiveFrameTime = now;
 
   if (imageBase64) {
     const buf = Buffer.from(imageBase64, 'base64');
@@ -817,18 +814,8 @@ app.post('/api/phone/live_audio_chunk', (req, res) => {
   const devId = deviceId || 'default_device';
   const now = Date.now();
 
-  if (!devices[devId]) {
-    devices[devId] = {
-      deviceId: devId,
-      deviceName: deviceName || 'Android Device',
-      deviceModel: deviceModel || '',
-      commandQueue: [],
-      latestScreenshot: null
-    };
-  }
-
-  devices[devId].lastSeen = now;
-  devices[devId].lastLiveAudioTime = now;
+  const dev = ensureDeviceRegistered(devId, deviceName, deviceModel, now);
+  dev.lastLiveAudioTime = now;
   globalLatestLiveAudioTime = now;
   globalLatestLiveAudioDeviceId = devId;
 

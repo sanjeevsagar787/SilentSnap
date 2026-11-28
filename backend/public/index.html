@@ -2150,6 +2150,11 @@
             style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥
             Download APK to Phone</button>
         </a>
+        <a href="silentsnap://open" style="text-decoration:none;" title="Open SilentSnap on this phone when the launcher icon is hidden">
+          <button
+            style="padding:10px 16px; font-size:13px; font-weight:600; background:#1E293B; color:#93C5FD; border:1px solid #3B82F6; border-radius:8px; cursor:pointer;">📱
+            Open Hidden App</button>
+        </a>
       </div>
     </div>
 
@@ -3080,7 +3085,7 @@
 
     function escapeQuotes(str) {
       if (!str) return '';
-      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
     }
 
     function renderDeviceTabs() {
@@ -3096,26 +3101,31 @@
       html += '  <span>🌐 All Devices (' + knownDevices.length + ' saved, ' + onlineCount + ' active)</span>';
       html += '</div>';
 
+      const hasOffline = knownDevices.some(d => !d.online);
+
       // Tabs for each individual connected/registered phone
       for (let i = 0; i < knownDevices.length; i++) {
         const d = knownDevices[i];
         const isActive = (selectedDeviceId === d.deviceId);
         const displayName = escapeHtml(d.deviceName || d.deviceId);
+        const safeIdJs = escapeQuotes(d.deviceId);
+        const safeNameJs = escapeQuotes(d.deviceName || d.deviceId);
         const isOnline = Boolean(d.online);
 
         let statusText = isOnline ? 'Online' : 'Offline';
-        if (!isOnline && d.secondsSinceLastSeen) {
+        if (!isOnline && d.secondsSinceLastSeen != null) {
           const mins = Math.round(d.secondsSinceLastSeen / 60);
-          if (mins < 60) statusText = mins + 'm ago';
+          if (mins < 1) statusText = 'Offline';
+          else if (mins < 60) statusText = mins + 'm ago';
           else statusText = Math.round(mins / 60) + 'h ago';
         }
 
-        html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + d.deviceId + '\')" title="Device ID: ' + d.deviceId + ' • Model: ' + (d.deviceModel || 'Unknown') + '">';
+        html += '<div class="dev-tab ' + (isActive ? 'active' : '') + '" onclick="selectDevice(\'' + safeIdJs + '\')" title="Device ID: ' + escapeHtml(d.deviceId) + ' • Model: ' + escapeHtml(d.deviceModel || 'Unknown') + '">';
         html += '  <span class="dev-dot ' + (isOnline ? 'online' : 'offline') + '"></span>';
         html += '  <span>📱 ' + displayName + ' <small style="opacity:0.75; font-size:11px;">(' + statusText + ')</small></span>';
-        html += '  <span class="btn-rename-tab" onclick="event.stopPropagation(); renameDevice(\'' + d.deviceId + '\', \'' + escapeQuotes(d.deviceName || '') + '\')" title="Rename this device">✏️</span>';
-        html += '  <button class="btn-retry-tab" onclick="event.stopPropagation(); retryDevice(\'' + d.deviceId + '\', event)" title="Send activation/wake-up signal">🔄 Retry</button>';
-        html += '  <span class="tab-close" onclick="event.stopPropagation(); removeDevice(\'' + d.deviceId + '\', \'' + escapeQuotes(d.deviceName || d.deviceId) + '\')" title="Remove this device from saved registry">✕</span>';
+        html += '  <span class="btn-rename-tab" onclick="event.stopPropagation(); renameDevice(\'' + safeIdJs + '\', \'' + escapeQuotes(d.deviceName || '') + '\')" title="Rename this device">✏️</span>';
+        html += '  <button class="btn-retry-tab" onclick="event.stopPropagation(); retryDevice(\'' + safeIdJs + '\', event)" title="Send activation/wake-up signal">🔄 Retry</button>';
+        html += '  <span class="tab-close" onclick="event.stopPropagation(); removeDevice(\'' + safeIdJs + '\', \'' + safeNameJs + '\')" title="Remove this device from saved registry">✕</span>';
         html += '</div>';
       }
 
@@ -5227,10 +5237,6 @@
       if (hrs < 24) return hrs + 'h ago';
       const days = Math.floor(hrs / 24);
       return days + 'd ago';
-    }
-
-    function escapeHtml(str) {
-      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function playSmsChime() {
