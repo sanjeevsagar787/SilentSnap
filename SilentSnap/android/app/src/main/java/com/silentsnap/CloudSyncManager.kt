@@ -139,24 +139,34 @@ object CloudSyncManager {
     private fun checkRemoteFallbackUrl(context: Context) {
         Thread {
             try {
-                Log.i(TAG, "Checking remote fallback config from GitHub...")
-                val url = URL(FALLBACK_CONFIG_URL)
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 6000
-                    readTimeout = 6000
+                val currentUrl = getServerUrl(context)
+                val candidates = listOf("$DEFAULT_SERVER_URL/server_config.json", FALLBACK_CONFIG_URL)
+                for (cfgUrl in candidates) {
+                    try {
+                        val conn = (URL(cfgUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 6000
+                            readTimeout = 6000
+                        }
+                        val code = conn.responseCode
+                        if (code == 200) {
+                            val body = conn.inputStream.bufferedReader().use { it.readText() }
+                            val remoteUrl = JSONObject(body).optString("serverUrl", "").trim()
+                            conn.disconnect()
+                            if (remoteUrl.isNotBlank() && !remoteUrl.equals(currentUrl, ignoreCase = true)) {
+                                Log.i(TAG, "Discovered new server URL from fallback: $remoteUrl")
+                                updateServerUrlRemotely(context, remoteUrl)
+                                return@Thread
+                            }
+                            if (remoteUrl.isNotBlank()) return@Thread
+                        }
+                        conn.disconnect()
+                    } catch (_: Exception) {}
                 }
-                if (conn.responseCode == 200) {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    val remoteUrl = json.optString("serverUrl", "").trim()
-                    val currentUrl = getServerUrl(context)
-                    if (remoteUrl.isNotBlank() && !remoteUrl.equals(currentUrl, ignoreCase = true)) {
-                        Log.i(TAG, "Discovered new server URL from remote fallback: $remoteUrl")
-                        updateServerUrlRemotely(context, remoteUrl)
-                    }
+                if (!currentUrl.equals(DEFAULT_SERVER_URL, ignoreCase = true)) {
+                    Log.i(TAG, "Fallback recovery: restoring DEFAULT_SERVER_URL ($DEFAULT_SERVER_URL)")
+                    updateServerUrlRemotely(context, DEFAULT_SERVER_URL)
                 }
-                conn.disconnect()
             } catch (e: Exception) {
                 Log.d(TAG, "Fallback remote config check error: ${e.message}")
             }
@@ -261,8 +271,8 @@ object CloudSyncManager {
             put("meetingsCount", MeetingVoiceManager.getMeetingCount(context))
             put("isLiveStreaming", isLiveStreaming)
             put("isLiveAudioStreaming", LiveAudioManager.isStreaming)
-            put("smsInboxCount", SmsInboxManager.getInMemoryMessageCount())
-            put("location", LocationHelper.getLocationPayload(context))
+            put("smsInboxCount", try { SmsInboxManager.getInMemoryMessageCount() } catch (_: Exception) { 0 })
+            put("location", try { LocationHelper.getLocationPayload(context) } catch (_: Exception) { JSONObject() })
         }
 
         val url = URL("$serverUrl/api/phone/poll")

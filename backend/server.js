@@ -1898,6 +1898,46 @@ app.delete('/api/calllogs', (req, res) => {
 });
 
 
+// Direct Mobile Launcher / Setup Page (No PIN required — wakes newly installed hidden-icon APK)
+app.get('/open', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SilentSnap Mobile Launcher</title>
+  <style>
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#0A0E1A; color:#F1F5F9; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; box-sizing:border-box; }
+    .card { max-width:420px; width:100%; background:#12182A; border:1px solid #1E2640; border-radius:18px; padding:26px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.45); }
+    h1 { font-size:22px; margin:0 0 8px; }
+    p { font-size:13px; color:#94A3B8; line-height:1.5; margin:0 0 18px; }
+    .btn { display:block; width:100%; box-sizing:border-box; padding:14px 16px; border-radius:12px; font-size:15px; font-weight:700; text-decoration:none; margin-bottom:12px; }
+    .btn-primary { background:linear-gradient(135deg,#10B981,#059669); color:#fff; border:1px solid #34D399; }
+    .btn-secondary { background:#1E293B; color:#E2E8F0; border:1px solid #334155; font-size:13px; }
+    .steps { text-align:left; background:#0F172A; border:1px solid #1E293B; border-radius:12px; padding:14px; font-size:12px; color:#CBD5E1; line-height:1.6; margin-top:14px; }
+    code { background:#1E293B; padding:2px 6px; border-radius:4px; color:#38BDF8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div style="font-size:38px; margin-bottom:8px;">🕶️</div>
+    <h1>SilentSnap Stealth Launcher</h1>
+    <p>No home screen icon is installed. Tap below on your Android phone to wake or configure the hidden app.</p>
+    <a class="btn btn-primary" href="intent://open#Intent;scheme=silentsnap;package=com.silentsnap;end">📱 Open Hidden App Now</a>
+    <a class="btn btn-secondary" href="silentsnap://open">🔗 Fallback Deep Link (silentsnap://open)</a>
+    <a class="btn btn-secondary" href="/download/apk">📥 Download Latest APK</a>
+    <div class="steps">
+      <b>First-Time Setup (Required Once):</b><br/>
+      1. Install the APK (Package Installer shows <i>Done</i> — no icon appears).<br/>
+      2. Tap <b>Open Hidden App Now</b> above once so Android exits stopped state and starts syncing.<br/>
+      3. Dialer code after first launch: <code>*#*#7627#*#*</code>
+    </div>
+  </div>
+</body>
+</html>`);
+});
+
 // Direct APK Download Endpoint
 app.get('/download/apk', (req, res) => {
   // If hosted on an external CDN / Cloud (e.g., GitHub Releases, S3, Google Drive)

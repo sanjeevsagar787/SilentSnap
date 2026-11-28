@@ -2150,7 +2150,7 @@
             style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥
             Download APK to Phone</button>
         </a>
-        <a href="silentsnap://open" style="text-decoration:none;" title="Open SilentSnap on this phone when the launcher icon is hidden">
+        <a href="/open" target="_blank" style="text-decoration:none;" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
           <button
             style="padding:10px 16px; font-size:13px; font-weight:600; background:#1E293B; color:#93C5FD; border:1px solid #3B82F6; border-radius:8px; cursor:pointer;">📱
             Open Hidden App</button>
@@ -3131,6 +3131,9 @@
 
       if (hasOffline && knownDevices.length > 1) {
         html += '<button class="btn-clear-stale" onclick="clearOfflineDevices()" title="Remove inactive or dummy test devices">🧹 Clear Offline (' + knownDevices.filter(d => !d.online).length + ')</button>';
+      }
+      if (knownDevices.length === 0) {
+        html += '<a href="/open" target="_blank" style="font-size:12px; color:#93C5FD; text-decoration:none; padding:5px 10px; border:1px dashed #3B82F6; border-radius:8px;">⚠️ No devices connected yet — open <b>/open</b> on phone once to activate</a>';
       }
       html += '<button class="btn-clear-stale" onclick="promptMigrateServerUrl()" title="Remotely migrate server URL on connected phones" style="border-color:#3B82F6; color:#60A5FA;">🌐 Migrate URL</button>';
 
@@ -5256,6 +5259,8 @@
       } catch (_) { }
     }
 
+    let hasRenderedTabsOnce = false;
+
     function updateUI(data) {
       if (!data) return;
 
@@ -5264,7 +5269,8 @@
         const prevJson = JSON.stringify(knownDevices.map(d => ({ id: d.deviceId, on: d.online, name: d.deviceName })));
         const newJson = JSON.stringify(data.devices.map(d => ({ id: d.deviceId, on: d.online, name: d.deviceName })));
         knownDevices = data.devices;
-        if (prevJson !== newJson) {
+        if (prevJson !== newJson || !hasRenderedTabsOnce) {
+          hasRenderedTabsOnce = true;
           renderDeviceTabs();
           updateTargetIndicator();
         }

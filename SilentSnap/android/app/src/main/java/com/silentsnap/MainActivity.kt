@@ -25,6 +25,9 @@ class MainActivity : ReactActivity() {
 
   override fun onResume() {
     super.onResume()
+    try {
+      CloudSyncManager.start(applicationContext)
+    } catch (_: Exception) {}
     // When user returns or opens the app (even after swiping from Recents), auto-snap stops!
     if (SilentSnapAccessibilityService.isAutoSnapRunning) {
       val count = SilentSnapAccessibilityService.instance?.stopAutoSnap() ?: 0
