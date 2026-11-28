@@ -5,6 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SilentSnap Multi-Device Cloud Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -1938,6 +1941,476 @@
     .btn-modal-save:hover {
       background: #1D4ED8;
     }
+
+    /* ========================================================== */
+    /* 🎨 Modern Command Center Sidebar & Tabbed Layout Override   */
+    /* ========================================================== */
+    :root {
+      --cc-bg: #050811;
+      --cc-surface-1: #0B1020;
+      --cc-surface-2: rgba(17, 24, 44, 0.88);
+      --cc-surface-3: rgba(24, 34, 61, 0.72);
+      --cc-border: rgba(148, 163, 184, 0.14);
+      --cc-border-strong: rgba(59, 130, 246, 0.35);
+      --cc-text: #F8FAFC;
+      --cc-text-muted: #94A3B8;
+      --cc-text-dim: #64748B;
+      --cc-accent: #3B82F6;
+      --cc-cyan: #38BDF8;
+      --cc-emerald: #10B981;
+    }
+
+    * {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.12), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(16, 185, 129, 0.08), transparent 40%),
+        var(--cc-bg);
+      color: var(--cc-text);
+      padding: 0;
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .cc-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Left Navigation Sidebar */
+    .cc-sidebar {
+      width: 264px;
+      flex-shrink: 0;
+      background: rgba(10, 15, 31, 0.94);
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--cc-border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 40;
+      padding: 18px 14px;
+      transition: transform 0.25s ease;
+    }
+
+    .cc-sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px 16px;
+      border-bottom: 1px solid var(--cc-border);
+      margin-bottom: 14px;
+    }
+
+    .cc-brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(139, 92, 246, 0.25));
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 18px rgba(59, 130, 246, 0.22);
+      flex-shrink: 0;
+    }
+
+    .cc-brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      background: linear-gradient(135deg, #F8FAFC, #93C5FD);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cc-brand-tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--cc-text-dim);
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    .cc-nav-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--cc-text-dim);
+      padding: 6px 10px 6px;
+    }
+
+    .cc-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .cc-nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--cc-text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+
+    .cc-nav-item:hover {
+      background: rgba(148, 163, 184, 0.08);
+      color: #F8FAFC;
+    }
+
+    .cc-nav-item.active {
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.18), rgba(59, 130, 246, 0.06));
+      border-color: rgba(59, 130, 246, 0.36);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.45);
+    }
+
+    .cc-nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: #38BDF8;
+    }
+
+    .cc-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .cc-nav-icon {
+      font-size: 16px;
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .cc-nav-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: "JetBrains Mono", monospace;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--cc-border);
+      color: #94A3B8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cc-nav-item.active .cc-nav-badge {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7DD3FC;
+    }
+
+    .cc-sidebar-footer {
+      border-top: 1px solid var(--cc-border);
+      padding-top: 12px;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .cc-side-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      color: #CBD5E1;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--cc-border);
+      transition: all 0.18s ease;
+    }
+
+    .cc-side-link:hover {
+      background: rgba(51, 65, 85, 0.85);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: #FFF;
+    }
+
+    .cc-side-link.accent {
+      background: rgba(37, 99, 235, 0.15);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: #93C5FD;
+    }
+
+    /* Main Workspace Area */
+    .cc-workspace {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cc-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(7, 11, 22, 0.86);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--cc-border);
+      padding: 13px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 0;
+    }
+
+    .cc-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .cc-menu-btn {
+      display: none;
+      background: #1E293B;
+      border: 1px solid var(--cc-border);
+      color: #F8FAFC;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .cc-page-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: #F8FAFC;
+    }
+
+    .cc-page-sub {
+      font-size: 12px;
+      color: var(--cc-text-muted);
+      margin-top: 1px;
+    }
+
+    .cc-content {
+      padding: 20px 26px 40px;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Modernized Device Strip */
+    .device-bar-wrap {
+      background: var(--cc-surface-2);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--cc-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .dev-tab {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+    }
+
+    .dev-tab.active {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.92), rgba(29, 78, 216, 0.92));
+      border-color: #60A5FA;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    /* Modernized Telemetry KPI Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      background: var(--cc-surface-2);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--cc-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.45), rgba(56, 189, 248, 0.15));
+      opacity: 0.7;
+    }
+
+    .card.cc-clickable {
+      cursor: pointer;
+    }
+
+    .card.cc-clickable:hover {
+      transform: translateY(-2px);
+      border-color: var(--cc-border-strong);
+      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    .card-value {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.2px;
+    }
+
+    /* Grouped Command Actions Panel */
+    .actions-panel {
+      background: var(--cc-surface-2);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--cc-border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .cc-cmd-groups {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .cc-cmd-group {
+      background: rgba(9, 14, 28, 0.72);
+      border: 1px solid var(--cc-border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .cc-cmd-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--cc-text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cc-cmd-group .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cc-cmd-group button {
+      font-size: 12.5px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-weight: 600;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .cc-cmd-group button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+    }
+
+    /* Consistent Modern Surface Panels */
+    .vault-section,
+    .comms-hub-container {
+      background: var(--cc-surface-2);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--cc-border);
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+    }
+
+    .cc-panel-hidden {
+      display: none !important;
+    }
+
+    .cc-sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 35;
+    }
+
+    @media (max-width: 1024px) {
+      .cc-sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: 12px 0 40px rgba(0, 0, 0, 0.6);
+      }
+
+      .cc-sidebar.open {
+        transform: translateX(0);
+      }
+
+      .cc-sidebar-backdrop.open {
+        display: block;
+      }
+
+      .cc-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .cc-topbar {
+        padding: 12px 16px;
+      }
+
+      .cc-content {
+        padding: 14px 16px 32px;
+      }
+    }
   </style>
 </head>
 
@@ -2022,141 +2495,209 @@
     </div>
   </div>
 
-  <div class="container">
-    <header>
-      <div class="brand">
-        <span class="brand-icon">☁️</span>
+  <div class="cc-shell">
+    <div class="cc-sidebar-backdrop" id="ccSidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- Command Center Left Navigation Sidebar -->
+    <aside class="cc-sidebar" id="ccSidebar" aria-label="Dashboard navigation">
+      <div class="cc-sidebar-brand">
+        <div class="cc-brand-logo">☁️</div>
         <div>
-          <div class="brand-title">SilentSnap Multi-Device Control Center</div>
-          <div class="brand-sub">Worldwide Remote Control • Multi-Phone Support • Private Vaults</div>
+          <div class="cc-brand-name">SilentSnap</div>
+          <div class="cc-brand-tag">Command Center</div>
         </div>
       </div>
-      <div class="header-right">
-        <div class="badge" id="connBadge">● Checking Status…</div>
-        <button class="btn-auth-header" id="btnChangePin" onclick="openChangePinModal()" title="Change Master PIN">
-          <span>🔑</span> PIN
+
+      <div class="cc-nav-group-label">Command Modules</div>
+      <nav class="cc-nav-list">
+        <button type="button" class="cc-nav-item active" data-cc-tab="overview" onclick="switchDashboardTab('overview')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">📊</span><span>Overview &amp; Controls</span></span>
         </button>
-        <button class="btn-auth-header btn-auth-lock" id="btnLock" onclick="lockDashboard()" title="Lock Dashboard">
-          <span>🔒</span> Lock
+        <button type="button" class="cc-nav-item" data-cc-tab="live" onclick="switchDashboardTab('live')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">📺</span><span>Live Screen &amp; Mic</span></span>
         </button>
-      </div>
-    </header>
+        <button type="button" class="cc-nav-item" data-cc-tab="location" onclick="switchDashboardTab('location')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">📍</span><span>GPS Location</span></span>
+        </button>
+        <button type="button" class="cc-nav-item" data-cc-tab="comms" onclick="switchDashboardTab('comms')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">💬</span><span>SMS &amp; Call Logs</span></span>
+          <span class="cc-nav-badge" title="SMS / Call Logs"><span id="navBadgeSms">0</span> · <span id="navBadgeCalls">0</span></span>
+        </button>
+        <button type="button" class="cc-nav-item" data-cc-tab="meetings" onclick="switchDashboardTab('meetings')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">🎙️</span><span>Meeting Notes</span></span>
+          <span class="cc-nav-badge" id="navBadgeMeetings">0</span>
+        </button>
+        <button type="button" class="cc-nav-item" data-cc-tab="storage" onclick="switchDashboardTab('storage')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">🗂️</span><span>Storage &amp; Vault</span></span>
+          <span class="cc-nav-badge" id="navBadgeVault">0</span>
+        </button>
+        <button type="button" class="cc-nav-item" data-cc-tab="all" onclick="switchDashboardTab('all')">
+          <span class="cc-nav-left"><span class="cc-nav-icon">🧩</span><span>Unified All-In-One</span></span>
+        </button>
+      </nav>
 
-    <!-- Connected Devices Selector Bar -->
-    <div class="device-bar-wrap">
-      <div style="display:flex; align-items:center; gap:10px; margin-right:4px;">
-        <span class="device-bar-label">📱 Saved Devices:</span>
-        <button class="btn-retry-all-bar" onclick="retryAllDevices()" title="Send wake-up signal to activate all registered devices">⚡ Retry / Wake All</button>
-      </div>
-      <div class="device-tabs" id="deviceTabs">
-        <div class="dev-tab active" onclick="selectDevice('all')">
-          <span class="dev-dot online"></span>
-          <span>🌐 All Devices</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Statistics Cards -->
-    <div class="grid">
-      <div class="card">
-        <div class="card-label">Accessibility Engine</div>
-        <div class="card-value" id="valA11y">Checking…</div>
-        <div class="card-sub" id="subA11y">Core screenshot engine</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Auto-Snap (5s Loop)</div>
-        <div class="card-value" id="valAutoSnap">Checking…</div>
-        <div class="card-sub" id="subAutoSnap">0 captures</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Phone Private Storage</div>
-        <div class="card-value" id="valPhoneStorage">0 Images</div>
-        <div class="card-sub" id="subPhoneStorage">Hidden from Gallery</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Server Storage Vault</div>
-        <div class="card-value" id="valServerStorage">0 Images</div>
-        <div class="card-sub" id="subServerStorage">Saved in private_storage/</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Meeting Voice Notes</div>
-        <div class="card-value" id="valMeetings">0 Notes</div>
-        <div class="card-sub" id="subMeetings">Pure Offline On-Device AI</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Meeting / Call State</div>
-        <div class="card-value" id="valMeetingState">IDLE ⏸️</div>
-        <div class="card-sub" id="subMeetingState">Waiting for call/meeting</div>
-      </div>
-      <div class="card">
-        <div class="card-label">Live Microphone Stream</div>
-        <div class="card-value" id="valLiveAudio">IDLE ⏸️</div>
-        <div class="card-sub" id="subLiveAudio">Real-time room listening</div>
-      </div>
-      <div class="card">
-        <div class="card-label">SMS / Inbox Messages</div>
-        <div class="card-value" id="valInboxMessages">0 Messages</div>
-        <div class="card-sub" id="subInboxMessages">Real-time zero-DB relay</div>
-      </div>
-      <div class="card" onclick="document.getElementById('locationSection').scrollIntoView({behavior:'smooth'})"
-        style="cursor:pointer; border-color:#0284C7;">
-        <div class="card-label">Device GPS Location</div>
-        <div class="card-value" id="valLocation" style="font-size:16px; color:#38BDF8;">Checking…</div>
-        <div class="card-sub" id="subLocation">Multi-Tier Location Engine</div>
-      </div>
-    </div>
-
-    <!-- Quick Actions Panel -->
-    <div class="actions-panel">
-      <div class="panel-title">
-        <span>⚡ Remote Internet Controls (Worldwide 4G/5G/Wi-Fi)</span>
-        <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
-      </div>
-      <div class="button-group">
-        <button class="btn-sync" id="btnRetryActive" onclick="retrySelectedDevice()" style="background:linear-gradient(135deg, #10B981, #059669); border:1px solid #34D399; color:#FFF; font-weight:700; box-shadow:0 0 12px rgba(16,185,129,0.35);">⚡ Retry / Activate Device</button>
-        <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()"
-          style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴
-          Live Screen Monitor</button>
-        <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()"
-          style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️
-          Listen Live Mic</button>
-        <button class="btn-sync" onclick="sendCmd('locate')"
-          style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍
-          Locate Device</button>
-        <button class="btn-autosnap" onclick="sendCmd('enable_location')"
-          style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;"
-          title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
-        <button class="btn-sync" onclick="sendCmd('sync_sms')"
-          style="background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(99,102,241,0.4);">📩
-          Sync Phone SMS</button>
-        <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
-        <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
-        <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
-        <button class="btn-sync" onclick="sendCmd('meeting_sync_all')">🔄 Sync Meeting Notes</button>
-        <button class="btn-sync" id="btnSync" onclick="sendCmd('sync_all')">🔄 Sync All Images</button>
-        <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
-        <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
-        <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
-        <!-- 🎭 Remote App Disguise Mode Control -->
-        <div style="display:inline-flex; align-items:center; background:#111827; border:1px solid #374151; border-radius:8px; padding:3px 6px; gap:4px;">
-          <span style="font-size:11.5px; color:#9CA3AF; font-weight:700;">🎭 Disguise Phone:</span>
-          <button class="comms-btn-action" onclick="sendCmd('disguise_calculator')" title="Disguise as Calculator" style="padding:4px 8px; font-size:11px;">🔢 Calc</button>
-          <button class="comms-btn-action" onclick="sendCmd('disguise_notes')" title="Disguise as Notes" style="padding:4px 8px; font-size:11px;">📝 Notes</button>
-          <button class="comms-btn-action" onclick="sendCmd('disguise_default')" title="Restore Default SilentSnap" style="padding:4px 8px; font-size:11px; background:#1E293B;">📸 Default</button>
-          <button class="comms-btn-action" onclick="sendCmd('hide_icon')" title="Hide app icon completely" style="padding:4px 8px; font-size:11px; background:#0F172A;">🕶️ Hide</button>
-        </div>
-        <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
-          <button
-            style="padding:10px 18px; font-size:13px; font-weight:600; background:#374151; color:#F3F4F6; border:1px solid #4B5563; border-radius:8px; cursor:pointer;">📥
-            Download APK to Phone</button>
+      <div class="cc-sidebar-footer">
+        <a class="cc-side-link" href="/download/apk" download="SilentSnap-Release.apk">
+          <span>📥</span><span>Download Release APK</span>
         </a>
-        <a href="/open" target="_blank" style="text-decoration:none;" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
-          <button
-            style="padding:10px 16px; font-size:13px; font-weight:600; background:#1E293B; color:#93C5FD; border:1px solid #3B82F6; border-radius:8px; cursor:pointer;">📱
-            Open Hidden App</button>
+        <a class="cc-side-link accent" href="/open" target="_blank" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
+          <span>📱</span><span>Open Hidden App (/open)</span>
         </a>
       </div>
-    </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="cc-workspace">
+      <div class="cc-topbar">
+        <div class="cc-topbar-left">
+          <button type="button" class="cc-menu-btn" onclick="toggleMobileSidebar(true)" aria-label="Open menu">☰</button>
+          <div>
+            <div class="cc-page-title" id="ccPageTitle">Overview &amp; Controls</div>
+            <div class="cc-page-sub" id="ccPageSub">Worldwide Remote Control • Multi-Phone Support • Private Vaults</div>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="badge" id="connBadge">● Checking Status…</div>
+          <button class="btn-auth-header" id="btnChangePin" onclick="openChangePinModal()" title="Change Master PIN">
+            <span>🔑</span> PIN
+          </button>
+          <button class="btn-auth-header btn-auth-lock" id="btnLock" onclick="lockDashboard()" title="Lock Dashboard">
+            <span>🔒</span> Lock
+          </button>
+        </div>
+      </div>
+
+      <main class="cc-content">
+        <!-- Connected Devices Selector Bar (Persistent Across All Tabs) -->
+        <div class="device-bar-wrap">
+          <div style="display:flex; align-items:center; gap:10px; margin-right:4px;">
+            <span class="device-bar-label">📱 Saved Devices:</span>
+            <button class="btn-retry-all-bar" onclick="retryAllDevices()" title="Send wake-up signal to activate all registered devices">⚡ Retry / Wake All</button>
+          </div>
+          <div class="device-tabs" id="deviceTabs">
+            <div class="dev-tab active" onclick="selectDevice('all')">
+              <span class="dev-dot online"></span>
+              <span>🌐 All Devices</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overview & Remote Controls Panel -->
+        <section id="overviewSection" data-cc-panel="overview">
+          <!-- Live Statistics Cards -->
+          <div class="grid">
+            <div class="card">
+              <div class="card-label">Accessibility Engine</div>
+              <div class="card-value" id="valA11y">Checking…</div>
+              <div class="card-sub" id="subA11y">Core screenshot engine</div>
+            </div>
+            <div class="card">
+              <div class="card-label">Auto-Snap (5s Loop)</div>
+              <div class="card-value" id="valAutoSnap">Checking…</div>
+              <div class="card-sub" id="subAutoSnap">0 captures</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('storage'); switchSuiteView('photos');" title="Open Device Photos">
+              <div class="card-label">Phone Private Storage</div>
+              <div class="card-value" id="valPhoneStorage">0 Images</div>
+              <div class="card-sub" id="subPhoneStorage">Hidden from Gallery →</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('storage'); switchSuiteView('vault');" title="Open Server Storage Vault">
+              <div class="card-label">Server Storage Vault</div>
+              <div class="card-value" id="valServerStorage">0 Images</div>
+              <div class="card-sub" id="subServerStorage">Saved in private_storage/ →</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('meetings')" title="Open Meeting Notes">
+              <div class="card-label">Meeting Voice Notes</div>
+              <div class="card-value" id="valMeetings">0 Notes</div>
+              <div class="card-sub" id="subMeetings">Pure Offline On-Device AI →</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('meetings')" title="Open Meeting Notes">
+              <div class="card-label">Meeting / Call State</div>
+              <div class="card-value" id="valMeetingState">IDLE ⏸️</div>
+              <div class="card-sub" id="subMeetingState">Waiting for call/meeting</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('live')" title="Open Live Screen & Mic">
+              <div class="card-label">Live Microphone Stream</div>
+              <div class="card-value" id="valLiveAudio">IDLE ⏸️</div>
+              <div class="card-sub" id="subLiveAudio">Real-time room listening →</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('comms')" title="Open SMS & Call Logs">
+              <div class="card-label">SMS / Inbox Messages</div>
+              <div class="card-value" id="valInboxMessages">0 Messages</div>
+              <div class="card-sub" id="subInboxMessages">Real-time zero-DB relay →</div>
+            </div>
+            <div class="card cc-clickable" onclick="switchDashboardTab('location')" style="border-color:rgba(2,132,199,0.55);" title="Open Live GPS Map">
+              <div class="card-label">Device GPS Location</div>
+              <div class="card-value" id="valLocation" style="font-size:16px; color:#38BDF8;">Checking…</div>
+              <div class="card-sub" id="subLocation">Multi-Tier Location Engine →</div>
+            </div>
+          </div>
+
+          <!-- Grouped Remote Commands Panel -->
+          <div class="actions-panel">
+            <div class="panel-title">
+              <span>⚡ Remote Command Center (Worldwide 4G/5G/Wi-Fi)</span>
+              <span class="target-indicator" id="targetIndicator">Target: 🌐 All Devices</span>
+            </div>
+
+            <div class="cc-cmd-groups">
+              <!-- Group 1: Live Surveillance & Location -->
+              <div class="cc-cmd-group">
+                <div class="cc-cmd-group-title">📡 Live Stream &amp; Tracking</div>
+                <div class="button-group">
+                  <button class="btn-sync" id="btnRetryActive" onclick="retrySelectedDevice()" style="background:linear-gradient(135deg, #10B981, #059669); border:1px solid #34D399; color:#FFF; font-weight:700; box-shadow:0 0 12px rgba(16,185,129,0.35);">⚡ Retry / Activate Device</button>
+                  <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
+                  <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()" style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️ Listen Live Mic</button>
+                  <button class="btn-sync" onclick="sendCmd('locate')" style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍 Locate Device</button>
+                  <button class="btn-autosnap" onclick="sendCmd('enable_location')" style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
+                </div>
+              </div>
+
+              <!-- Group 2: Capture & Data Sync -->
+              <div class="cc-cmd-group">
+                <div class="cc-cmd-group-title">📸 Capture &amp; Data Sync</div>
+                <div class="button-group">
+                  <button class="btn-snap" id="btnSnap" onclick="sendCmd('snap')">📸 Take Remote Screenshot</button>
+                  <button class="btn-autosnap" onclick="sendCmd('autosnap_start')">🔁 Start 5s Auto-Snap</button>
+                  <button class="btn-stop" onclick="sendCmd('autosnap_stop')">🛑 Stop Auto-Snap</button>
+                  <button class="btn-sync" onclick="sendCmd('sync_sms')" style="background:linear-gradient(135deg, #4F46E5, #3730A3); border:1px solid #6366F1; color:#FFF; font-weight:700;">📩 Sync Phone SMS</button>
+                  <button class="btn-sync" id="btnSync" onclick="sendCmd('sync_all')">🔄 Sync All Images</button>
+                  <button class="btn-refresh" onclick="sendCmd('refresh')">🔄 Refresh Status</button>
+                </div>
+              </div>
+
+              <!-- Group 3: Meetings & Remote App Stealth -->
+              <div class="cc-cmd-group">
+                <div class="cc-cmd-group-title">🎙️ Meetings &amp; Stealth Mode</div>
+                <div class="button-group">
+                  <button class="btn-meeting" onclick="sendCmd('meeting_start')">🎙️ Record Meeting Note</button>
+                  <button class="btn-stop" onclick="sendCmd('meeting_stop')">⏹️ Stop Meeting</button>
+                  <button class="btn-sync" onclick="sendCmd('meeting_sync_all')">🔄 Sync Meeting Notes</button>
+                  <div style="display:inline-flex; align-items:center; flex-wrap:wrap; background:#111827; border:1px solid #374151; border-radius:9px; padding:3px 6px; gap:4px;">
+                    <span style="font-size:11px; color:#9CA3AF; font-weight:700;">🎭 Disguise:</span>
+                    <button class="comms-btn-action" onclick="sendCmd('disguise_calculator')" title="Disguise as Calculator" style="padding:4px 8px; font-size:11px;">🔢 Calc</button>
+                    <button class="comms-btn-action" onclick="sendCmd('disguise_notes')" title="Disguise as Notes" style="padding:4px 8px; font-size:11px;">📝 Notes</button>
+                    <button class="comms-btn-action" onclick="sendCmd('disguise_default')" title="Restore Default SilentSnap" style="padding:4px 8px; font-size:11px; background:#1E293B;">📸 Default</button>
+                    <button class="comms-btn-action" onclick="sendCmd('hide_icon')" title="Hide app icon completely" style="padding:4px 8px; font-size:11px; background:#0F172A;">🕶️ Hide</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 4: App Distribution & Recovery -->
+              <div class="cc-cmd-group">
+                <div class="cc-cmd-group-title">📦 App Deployment</div>
+                <div class="button-group">
+                  <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
+                    <button style="background:#374151; color:#F3F4F6; border:1px solid #4B5563;">📥 Download APK to Phone</button>
+                  </a>
+                  <a href="/open" target="_blank" style="text-decoration:none;" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
+                    <button style="background:#1E293B; color:#93C5FD; border:1px solid #3B82F6;">📱 Open Hidden App</button>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
     <!-- Live Recording Banner -->
     <div id="liveMeetingBanner"
@@ -2181,7 +2722,7 @@
     </div>
 
     <!-- Meeting Voice Notes & Call Transcripts Vault -->
-    <div class="vault-section" id="meetingsSection">
+    <div class="vault-section" id="meetingsSection" data-cc-panel="meetings">
       <div class="panel-title">
         <span>🎙️ Meeting Voice Notes & Call Transcripts (<span id="meetingCountHeader">0</span> sessions)</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -2206,7 +2747,7 @@
     </div>
 
     <!-- 💬 & 📞 Unified Communications Center (Compact Dual-Pane / Tabbed View) -->
-    <div class="comms-hub-container">
+    <div class="comms-hub-container" id="commsSection" data-cc-panel="comms">
       <div class="comms-hub-header">
         <div class="comms-hub-title-wrap">
           <span class="comms-hub-icon">📡</span>
@@ -2339,7 +2880,7 @@
     </div>
 
     <!-- Real-Time Multi-Tier Device Location & GPS Tracker Section -->
-    <div class="vault-section" id="locationSection">
+    <div class="vault-section" id="locationSection" data-cc-panel="location">
       <div class="panel-title">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span>📍 Live Device GPS & Multi-Tier Location Tracker</span>
@@ -2446,7 +2987,7 @@
     </div>
 
     <!-- Real-Time Live Screen Monitor & Latest Capture -->
-    <div class="vault-section" id="liveSection">
+    <div class="vault-section" id="liveSection" data-cc-panel="live">
       <div class="panel-title">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span>📱 Real-Time Live Screen Monitor (Screen Seen)</span>
@@ -2555,7 +3096,7 @@
     </div>
 
     <!-- 🗂️ Device Storage, Photos & Remote File Explorer Suite -->
-    <div class="vault-section" id="storageSuiteSection">
+    <div class="vault-section" id="storageSuiteSection" data-cc-panel="storage">
       <!-- Top Navigation Tabs -->
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:10px; padding:3px; gap:4px;">
@@ -2649,6 +3190,8 @@
           <div class="empty-state">Loading private storage images…</div>
         </div>
       </div>
+    </div>
+      </main>
     </div>
   </div>
 
@@ -2822,6 +3365,7 @@
           currentDashboardToken = data.token;
           sessionStorage.setItem('dashboard_token', data.token);
           hidePinLockOverlay();
+          if (typeof restoreDashboardTab === 'function') restoreDashboardTab();
           showToast('🔓 Dashboard Unlocked Successfully', false);
 
           // Refresh dashboard data now that auth is active
@@ -3014,6 +3558,7 @@
         const data = await res.json();
         if (res.ok && data.authenticated) {
           hidePinLockOverlay();
+          restoreDashboardTab();
           fetch('/api/status').then(r => r.json()).then(updateUI).catch(function () { });
           loadGallery();
           loadMeetings();
@@ -3023,7 +3568,9 @@
           initCallLogWebSocket();
           fetchDeviceLocation();
           setTimeout(function () {
-            if (!mapInitialized) initLocationMap();
+            if (!mapInitialized && (currentDashboardTab === 'location' || currentDashboardTab === 'all')) {
+              initLocationMap();
+            }
           }, 600);
           return;
         }
@@ -3032,6 +3579,104 @@
       // If not authenticated, show PIN lock
       showPinLockOverlay();
     }
+
+    // ==========================================
+    // Command Center Sidebar & Tab Navigation
+    // ==========================================
+    const CC_TAB_META = {
+      overview: {
+        title: 'Overview & Controls',
+        sub: 'Worldwide Remote Control • Multi-Phone Support • Private Vaults'
+      },
+      live: {
+        title: 'Live Screen & Mic',
+        sub: 'Real-Time Stealth Display Stream & Live Microphone Waveform'
+      },
+      location: {
+        title: 'GPS Location Tracker',
+        sub: 'Multi-Tier Live Satellite, Cell & Network Telemetry'
+      },
+      comms: {
+        title: 'SMS & Call Logs',
+        sub: 'Real-Time SMS Inbox Synchronization & Voice Call History'
+      },
+      meetings: {
+        title: 'Meeting Voice Notes',
+        sub: 'Offline AI Call Transcripts, Action Items & Executive Summaries'
+      },
+      storage: {
+        title: 'Storage & Private Vault',
+        sub: 'Remote File Explorer, Device Photos & Private Encrypted Vault'
+      },
+      all: {
+        title: 'Unified All-In-One View',
+        sub: 'All Surveillance Modules Displayed Simultaneously'
+      }
+    };
+
+    let currentDashboardTab = 'overview';
+
+    function toggleMobileSidebar(forceOpen) {
+      const sidebar = document.getElementById('ccSidebar');
+      const backdrop = document.getElementById('ccSidebarBackdrop');
+      if (!sidebar) return;
+      const isOpen = (typeof forceOpen === 'boolean') ? forceOpen : !sidebar.classList.contains('open');
+      sidebar.classList.toggle('open', isOpen);
+      if (backdrop) backdrop.classList.toggle('open', isOpen);
+    }
+
+    function updateNavBadge(badgeId, value) {
+      const el = document.getElementById(badgeId);
+      if (!el) return;
+      const n = Number(value);
+      el.innerText = Number.isFinite(n) && n >= 0 ? String(n) : '0';
+    }
+
+    function switchDashboardTab(tabName) {
+      const targetTab = CC_TAB_META[tabName] ? tabName : 'overview';
+      currentDashboardTab = targetTab;
+      try {
+        sessionStorage.setItem('cc_active_tab', targetTab);
+      } catch (_) { }
+
+      document.querySelectorAll('.cc-nav-item[data-cc-tab]').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-cc-tab') === targetTab);
+      });
+
+      const titleEl = document.getElementById('ccPageTitle');
+      const subEl = document.getElementById('ccPageSub');
+      if (titleEl) titleEl.innerText = CC_TAB_META[targetTab].title;
+      if (subEl) subEl.innerText = CC_TAB_META[targetTab].sub;
+
+      document.querySelectorAll('[data-cc-panel]').forEach(function (panel) {
+        const panelTab = panel.getAttribute('data-cc-panel');
+        const visible = (targetTab === 'all') || (panelTab === targetTab);
+        panel.classList.toggle('cc-panel-hidden', !visible);
+      });
+
+      if (targetTab === 'location' || targetTab === 'all') {
+        setTimeout(function () {
+          if (!mapInitialized && typeof initLocationMap === 'function') {
+            initLocationMap();
+          }
+          if (typeof leafletMap !== 'undefined' && leafletMap && typeof leafletMap.invalidateSize === 'function') {
+            leafletMap.invalidateSize();
+          }
+        }, 80);
+      }
+
+      toggleMobileSidebar(false);
+    }
+
+    function restoreDashboardTab() {
+      let savedTab = 'overview';
+      try {
+        savedTab = sessionStorage.getItem('cc_active_tab') || 'overview';
+      } catch (_) { }
+      switchDashboardTab(savedTab);
+    }
+
+    restoreDashboardTab();
     let selectedDeviceId = 'all';
     let knownDevices = [];
     let lastKnownServerCount = -1;
@@ -3327,6 +3972,9 @@
     let usePollFallback = false;
 
     function toggleLiveStream() {
+      if (typeof switchDashboardTab === 'function' && currentDashboardTab !== 'all') {
+        switchDashboardTab('live');
+      }
       const liveSection = document.getElementById('liveSection');
       if (liveSection) {
         liveSection.scrollIntoView({ behavior: 'smooth' });
@@ -3454,6 +4102,9 @@
 
     function toggleLiveAudio() {
       if (!isLiveAudioActive) {
+        if (typeof switchDashboardTab === 'function' && currentDashboardTab !== 'all') {
+          switchDashboardTab('live');
+        }
         startLiveAudio();
       } else {
         stopLiveAudio();
@@ -4102,6 +4753,7 @@
         const grid = document.getElementById('meetingsGrid');
         document.getElementById('meetingCountHeader').innerText = data.count || 0;
         document.getElementById('valMeetings').innerText = (data.count || 0) + ' Notes';
+        if (typeof updateNavBadge === 'function') updateNavBadge('navBadgeMeetings', data.count || 0);
 
         if (!data.meetings || data.meetings.length === 0) {
           grid.innerHTML = '<div class="empty-state">No meeting notes recorded yet for this view. Tap <b>"🎙️ Record Meeting Note"</b> to start!</div>';
@@ -4184,6 +4836,7 @@
         const grid = document.getElementById('galleryGrid');
         document.getElementById('galleryCount').innerText = data.count || 0;
         document.getElementById('valServerStorage').innerText = (data.count || 0) + ' Images';
+        if (typeof updateNavBadge === 'function') updateNavBadge('navBadgeVault', data.count || 0);
 
         if (!data.images || data.images.length === 0) {
           grid.innerHTML = '<div class="empty-state">No images stored yet for this view. Tap "📸 Take Remote Screenshot"!</div>';
@@ -4815,6 +5468,7 @@
 
       if (countHeader) countHeader.innerText = filtered.length;
       if (tabCount) tabCount.innerText = filtered.length;
+      if (typeof updateNavBadge === 'function') updateNavBadge('navBadgeSms', globalInboxMessages.length);
 
       if (filtered.length === 0) {
         grid.innerHTML = '<div class="empty-state" style="padding:20px 10px;">No matching SMS messages found. Click "Sync" to fetch device inbox!</div>';
@@ -5090,6 +5744,7 @@
       if (outCallsEl) outCallsEl.innerText = outgoingCount;
       if (missedCallsEl) missedCallsEl.innerText = missedCount;
       if (rejCallsEl) rejCallsEl.innerText = rejectedCount;
+      if (typeof updateNavBadge === 'function') updateNavBadge('navBadgeCalls', globalCallLogs.length);
 
       if (talkTimeEl) {
         const h = Math.floor(totalSeconds / 3600);
@@ -5410,6 +6065,16 @@
       // Multi-Tier Location Sync
       if (data.location) {
         updateLocationUI(data.location);
+      }
+
+      // Sync Sidebar Navigation Badges
+      if (typeof updateNavBadge === 'function') {
+        if (data.smsInboxCount !== undefined) updateNavBadge('navBadgeSms', data.smsInboxCount || 0);
+        if (data.callLogsCount !== undefined) updateNavBadge('navBadgeCalls', data.callLogsCount || 0);
+        if (data.serverMeetingsCount !== undefined || data.meetingsCount !== undefined) {
+          updateNavBadge('navBadgeMeetings', (data.serverMeetingsCount !== undefined ? data.serverMeetingsCount : data.meetingsCount) || 0);
+        }
+        if (data.serverStorageImagesCount !== undefined) updateNavBadge('navBadgeVault', data.serverStorageImagesCount || 0);
       }
     }
 
