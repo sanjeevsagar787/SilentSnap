@@ -94,8 +94,8 @@ function App(): React.JSX.Element {
   const [isBatteryIgnored, setIsBatteryIgnored] = useState(false);
   const [isAutoSnapActive, setIsAutoSnapActive] = useState(false);
   const [autoSnapCount, setAutoSnapCount] = useState(0);
-  const [isIconHidden, setIsIconHidden] = useState(false);
-  const [disguiseMode, setDisguiseMode] = useState<string>('default');
+  const [isIconHidden, setIsIconHidden] = useState(true);
+  const [disguiseMode, setDisguiseMode] = useState<string>('hidden');
   const [isRemoteActive, setIsRemoteActive] = useState(false);
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
@@ -832,6 +832,15 @@ function App(): React.JSX.Element {
                 <Text style={[styles.disguiseLabel, disguiseMode === 'notes' && styles.disguiseLabelActive]}>Notes</Text>
                 <Text style={styles.disguiseSub}>Disguise</Text>
               </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.disguiseOption, disguiseMode === 'hidden' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSelectDisguise('hidden')}>
+                <Text style={styles.disguiseIcon}>🕶️</Text>
+                <Text style={[styles.disguiseLabel, disguiseMode === 'hidden' && styles.disguiseLabelActive]}>Hidden</Text>
+                <Text style={styles.disguiseSub}>No Icon</Text>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.stealthGuideBox}>
@@ -1245,7 +1254,7 @@ const styles = StyleSheet.create({
   },
   disguiseLabel: {
     color: '#D1C4E9',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     textAlign: 'center',
   },

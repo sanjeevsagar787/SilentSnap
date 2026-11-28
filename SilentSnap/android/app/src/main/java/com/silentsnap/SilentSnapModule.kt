@@ -333,6 +333,39 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     }
 
     companion object {
+        fun isAliasEnabled(context: Context, aliasSuffix: String): Boolean {
+            val pm = context.packageManager
+            val comp = ComponentName(context.packageName, "${context.packageName}.$aliasSuffix")
+            return when (pm.getComponentEnabledSetting(comp)) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+                else -> try {
+                    pm.getActivityInfo(comp, PackageManager.MATCH_DISABLED_COMPONENTS).enabled
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+
+        fun getEffectiveDisguiseMode(context: Context): String {
+            val prefs = context.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
+            val saved = prefs.getString("app_disguise_mode", null)
+            if (saved != null) return saved
+
+            return when {
+                isAliasEnabled(context, "CalculatorAlias") -> "calculator"
+                isAliasEnabled(context, "NotesAlias") -> "notes"
+                isAliasEnabled(context, "MainActivityAlias") -> "default"
+                else -> "hidden"
+            }
+        }
+
+        fun isAnyLauncherIconHidden(context: Context): Boolean {
+            return !isAliasEnabled(context, "MainActivityAlias") &&
+                !isAliasEnabled(context, "CalculatorAlias") &&
+                !isAliasEnabled(context, "NotesAlias")
+        }
+
         fun applyDisguise(context: Context, mode: String): String {
             val pm = context.packageManager
             val pkg = context.packageName
@@ -383,20 +416,7 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun isAppIconHidden(promise: Promise) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
-            val disguiseMode = prefs.getString("app_disguise_mode", "default")
-            if (disguiseMode == "hidden") {
-                promise.resolve(true)
-                return
-            }
-            if (prefs.contains("app_icon_hidden")) {
-                promise.resolve(prefs.getBoolean("app_icon_hidden", false))
-                return
-            }
-            val pm = reactApplicationContext.packageManager
-            val componentName = ComponentName(reactApplicationContext.packageName, "${reactApplicationContext.packageName}.MainActivityAlias")
-            val state = pm.getComponentEnabledSetting(componentName)
-            promise.resolve(state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            promise.resolve(isAnyLauncherIconHidden(reactApplicationContext))
         } catch (e: Exception) {
             promise.reject("ICON_STATE_ERROR", e.message, e)
         }
@@ -426,9 +446,7 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun getAppDisguise(promise: Promise) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("SilentSnapPrefs", Context.MODE_PRIVATE)
-            val mode = prefs.getString("app_disguise_mode", "default") ?: "default"
-            promise.resolve(mode)
+            promise.resolve(getEffectiveDisguiseMode(reactApplicationContext))
         } catch (e: Exception) {
             promise.reject("GET_DISGUISE_ERROR", e.message, e)
         }

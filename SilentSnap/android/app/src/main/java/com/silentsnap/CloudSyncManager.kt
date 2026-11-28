@@ -1,9 +1,7 @@
 package com.silentsnap
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.MediaStore
@@ -232,9 +230,7 @@ object CloudSyncManager {
         var isIconHidden = false
         var isBatteryIgnored = false
         try {
-            val pm = context.packageManager
-            val comp = ComponentName(context, "com.silentsnap.MainActivityAlias")
-            isIconHidden = pm.getComponentEnabledSetting(comp) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            isIconHidden = SilentSnapModule.isAnyLauncherIconHidden(context)
         } catch (_: Exception) {}
 
         try {
