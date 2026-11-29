@@ -32,7 +32,9 @@ object CloudSyncManager {
     private const val KEY_SERVER_URL = "cloud_server_url"
     private const val KEY_SYNC_ENABLED = "cloud_sync_enabled"
 
-    const val DEFAULT_SERVER_URL = "https://silentsnap.onrender.com"
+    const val DEFAULT_SERVER_URL = "http://129.225.86.250:3000"
+    private const val LEGACY_RENDER_URL = "https://silentsnap.onrender.com"
+    private const val KEY_URL_MIGRATED_129 = "migrated_url_129_225_86_250"
     private const val FALLBACK_CONFIG_URL = "https://raw.githubusercontent.com/sanjeevsagar787/SilentSnap/main/backend/server_config.json"
 
     private var workerThread: Thread? = null
@@ -87,6 +89,17 @@ object CloudSyncManager {
     fun getServerUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(KEY_SERVER_URL, null)
+        if (!prefs.getBoolean(KEY_URL_MIGRATED_129, false)) {
+            val clean = url?.trim()?.removeSuffix("/")
+            if (clean.isNullOrEmpty() || clean.equals(LEGACY_RENDER_URL, ignoreCase = true)) {
+                prefs.edit()
+                    .putString(KEY_SERVER_URL, DEFAULT_SERVER_URL)
+                    .putBoolean(KEY_URL_MIGRATED_129, true)
+                    .apply()
+                return DEFAULT_SERVER_URL
+            }
+            prefs.edit().putBoolean(KEY_URL_MIGRATED_129, true).apply()
+        }
         return if (url.isNullOrBlank()) DEFAULT_SERVER_URL else url.trim().removeSuffix("/")
     }
 

@@ -100,7 +100,7 @@ function App(): React.JSX.Element {
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
   const [isCloudEnabled, setIsCloudEnabled] = useState(true);
-  const [cloudUrlInput, setCloudUrlInput] = useState('https://silentsnap.onrender.com');
+  const [cloudUrlInput, setCloudUrlInput] = useState('http://129.225.86.250:3000');
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -157,7 +157,7 @@ function App(): React.JSX.Element {
       const cloudEnabled = await SilentSnapModule.isCloudSyncEnabled();
       setIsCloudEnabled(cloudEnabled);
       const savedCloudUrl = await SilentSnapModule.getCloudServerUrl();
-      setCloudUrlInput(savedCloudUrl || 'https://silentsnap.onrender.com');
+      setCloudUrlInput(savedCloudUrl || 'http://129.225.86.250:3000');
       const cloudConn = await SilentSnapModule.isCloudConnected();
       setIsCloudConnected(cloudConn);
 
@@ -479,7 +479,7 @@ function App(): React.JSX.Element {
 
   // Toggle Cloud Node.js Sync
   const handleToggleCloudSync = useCallback(async (enable: boolean) => {
-    const targetUrl = cloudUrlInput.trim() || 'https://silentsnap.onrender.com';
+    const targetUrl = cloudUrlInput.trim() || 'http://129.225.86.250:3000';
     try {
       await SilentSnapModule.setCloudConfig(targetUrl, enable);
       setIsCloudEnabled(enable);

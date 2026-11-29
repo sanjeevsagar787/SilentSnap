@@ -3868,7 +3868,7 @@
 
     async function promptMigrateServerUrl() {
       const targetLabel = selectedDeviceId === 'all' ? 'All Connected Devices' : (knownDevices.find(d => d.deviceId === selectedDeviceId)?.deviceName || selectedDeviceId);
-      const newUrl = prompt('Enter new Backend Server URL to migrate [' + targetLabel + ']:\n(e.g., https://silentsnap.onrender.com or your custom domain)', 'https://silentsnap.onrender.com');
+      const newUrl = prompt('Enter new Backend Server URL to migrate [' + targetLabel + ']:\n(e.g., http://129.225.86.250:3000 or your custom domain)', 'http://129.225.86.250:3000');
       if (!newUrl || !newUrl.trim()) return;
       const cleanUrl = newUrl.trim();
       if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {

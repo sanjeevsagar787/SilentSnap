@@ -1171,7 +1171,7 @@ app.get('/server_config.json', (req, res) => {
   if (fs.existsSync(configPath)) {
     return res.sendFile(configPath);
   }
-  res.json({ serverUrl: 'https://silentsnap.onrender.com', updatedAt: new Date().toISOString() });
+  res.json({ serverUrl: 'http://129.225.86.250:3000', updatedAt: new Date().toISOString() });
 });
 
 // Retry / Activate a specific device (Pings phone & queues wake-up / sync commands)
