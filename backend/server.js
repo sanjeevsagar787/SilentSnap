@@ -3,6 +3,7 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 
@@ -541,9 +542,228 @@ function broadcastBrowseResult(deviceId, browseData) {
 // Multi-Tier Real-Time Location Tracker (Zero DB, Zero Disk Wear)
 // Tier 1: Active GPS/Network Satellite Fix (3-10m)
 // Tier 2: Cached Last Known Location
-// Tier 3: Zero-Fail Server IP Geolocation
-const deviceLocations = {}; // deviceId -> { latitude, longitude, accuracy, altitude, speed, bearing, provider, tier, timestamp, isLastKnown, gpsEnabled, networkEnabled, clientIp, ipGeo, updatedAt }
+// Tier 3: Cell Tower Database Lookup (optional CELL_GEO_API_KEY)
+// Tier 4: Zero-Fail Server IP Geolocation
+const deviceLocations = {}; // deviceId -> { latitude, longitude, accuracy, altitude, speed, bearing, provider, tier, timestamp, isLastKnown, gpsEnabled, networkEnabled, cellTower, areaName, areaSource, clientIp, ipGeo, updatedAt }
 const ipGeoCache = {};      // ip/key -> { ip, city, region, country, lat, lon, isp, cachedAt }
+const areaGeoCache = {};    // "lat3,lng3" -> { areaName, source, cachedAt }
+const cellGeoCache = {};    // "mcc:mnc:tac:cellId" -> { lat, lon, accuracy, address, source, cachedAt }
+let lastNominatimCallAt = 0;
+
+function fetchJsonHttps(url, { method = 'GET', headers = {}, body = null, timeoutMs = 4500 } = {}) {
+  return new Promise((resolve) => {
+    try {
+      const req = https.request(url, {
+        method,
+        headers: {
+          'Accept': 'application/json',
+          ...headers
+        },
+        timeout: timeoutMs
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, json: JSON.parse(data) });
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      });
+      req.on('error', () => resolve(null));
+      req.on('timeout', () => { req.destroy(); resolve(null); });
+      if (body) req.write(body);
+      req.end();
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+function normalizeCellTower(rawCell) {
+  if (!rawCell || typeof rawCell !== 'object') return null;
+  const cellIdNum = Number(rawCell.cellId);
+  const tacNum = Number(rawCell.tac);
+  const pciNum = Number(rawCell.pci);
+  const dbmNum = Number(rawCell.dbm);
+  return {
+    carrier: typeof rawCell.carrier === 'string' ? rawCell.carrier.trim() : '',
+    radio: typeof rawCell.radio === 'string' ? rawCell.radio.trim() : '',
+    mcc: rawCell.mcc !== undefined ? String(rawCell.mcc).trim() : '',
+    mnc: rawCell.mnc !== undefined ? String(rawCell.mnc).trim() : '',
+    tac: Number.isFinite(tacNum) && tacNum >= 0 ? tacNum : null,
+    cellId: Number.isFinite(cellIdNum) && cellIdNum > 0 ? cellIdNum : null,
+    pci: Number.isFinite(pciNum) && pciNum >= 0 ? pciNum : null,
+    dbm: Number.isFinite(dbmNum) && dbmNum >= -150 && dbmNum <= -30 ? dbmNum : null,
+    registered: Boolean(rawCell.registered),
+    towerAvailable: Boolean(rawCell.towerAvailable && Number.isFinite(cellIdNum) && cellIdNum > 0)
+  };
+}
+
+function buildNominatimAreaLabel(addr, displayName) {
+  if (!addr || typeof addr !== 'object') return displayName || '';
+  const local = addr.neighbourhood || addr.suburb || addr.quarter || addr.residential || addr.hamlet || addr.village || addr.city_district || addr.road || '';
+  const city = addr.city || addr.town || addr.municipality || addr.state_district || addr.county || '';
+  const state = addr.state || '';
+  const parts = [];
+  for (const p of [local, city, state]) {
+    if (p && !parts.includes(p)) parts.push(p);
+  }
+  return parts.length > 0 ? parts.join(', ') : (displayName || '');
+}
+
+async function resolveAreaName(lat, lon) {
+  const nLat = Number(lat);
+  const nLon = Number(lon);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLon) || (nLat === 0 && nLon === 0)) return null;
+
+  const key = `${nLat.toFixed(3)},${nLon.toFixed(3)}`;
+  const cached = areaGeoCache[key];
+  if (cached && (Date.now() - cached.cachedAt < 86400000)) {
+    return cached;
+  }
+
+  const now = Date.now();
+  if (now - lastNominatimCallAt < 1100) return null;
+  lastNominatimCallAt = now;
+
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(nLat)}&lon=${encodeURIComponent(nLon)}&zoom=16&addressdetails=1`;
+  const resp = await fetchJsonHttps(url, {
+    headers: { 'User-Agent': 'SilentSnap-ControlCenter/1.0' }
+  });
+  if (!resp || resp.status !== 200 || !resp.json) return null;
+
+  const areaName = buildNominatimAreaLabel(resp.json.address, resp.json.display_name);
+  if (!areaName) return null;
+
+  const entry = {
+    areaName,
+    source: 'OpenStreetMap Reverse Geo',
+    cachedAt: Date.now()
+  };
+  areaGeoCache[key] = entry;
+  return entry;
+}
+
+function mapRadioForCellApi(radio) {
+  const r = String(radio || '').toLowerCase();
+  if (r.includes('5g') || r === 'nr') return 'nr';
+  if (r.includes('3g') || r.includes('wcdma') || r.includes('umts')) return 'umts';
+  if (r.includes('2g') || r.includes('gsm')) return 'gsm';
+  return 'lte';
+}
+
+async function resolveCellTowerGeo(cell) {
+  if (!cell || !cell.towerAvailable || !cell.mcc || !cell.mnc || !cell.cellId) return null;
+  const apiKey = (process.env.CELL_GEO_API_KEY || process.env.UNWIREDLABS_API_KEY || process.env.OPENCELLID_API_KEY || process.env.GOOGLE_GEOLOCATION_API_KEY || '').trim();
+  if (!apiKey) return null;
+
+  const cacheKey = `${cell.mcc}:${cell.mnc}:${cell.tac || 0}:${cell.cellId}`;
+  const cached = cellGeoCache[cacheKey];
+  if (cached && (Date.now() - cached.cachedAt < 86400000)) {
+    return cached;
+  }
+
+  let provider = (process.env.CELL_GEO_PROVIDER || '').trim().toLowerCase();
+  if (!provider) {
+    if (process.env.GOOGLE_GEOLOCATION_API_KEY) provider = 'google';
+    else if (process.env.OPENCELLID_API_KEY) provider = 'opencellid';
+    else provider = 'unwiredlabs';
+  }
+
+  let resolved = null;
+  if (provider === 'google') {
+    const payload = JSON.stringify({
+      considerIp: false,
+      radioType: mapRadioForCellApi(cell.radio),
+      cellTowers: [{
+        cellId: cell.cellId,
+        locationAreaCode: cell.tac || 0,
+        mobileCountryCode: Number(cell.mcc),
+        mobileNetworkCode: Number(cell.mnc)
+      }]
+    });
+    const resp = await fetchJsonHttps(`https://www.googleapis.com/geolocation/v1/geolocate?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
+      body: payload
+    });
+    if (resp?.status === 200 && resp.json?.location) {
+      resolved = {
+        lat: Number(resp.json.location.lat),
+        lon: Number(resp.json.location.lng),
+        accuracy: Number(resp.json.accuracy) || 750,
+        address: '',
+        source: 'Google Cell Geolocation'
+      };
+    }
+  } else if (provider === 'opencellid') {
+    const url = `https://opencellid.org/cell/get?key=${encodeURIComponent(apiKey)}&mcc=${encodeURIComponent(cell.mcc)}&mnc=${encodeURIComponent(cell.mnc)}&lac=${encodeURIComponent(cell.tac || 0)}&cellid=${encodeURIComponent(cell.cellId)}&format=json`;
+    const resp = await fetchJsonHttps(url);
+    if (resp?.status === 200 && resp.json && Number.isFinite(Number(resp.json.lat)) && Number.isFinite(Number(resp.json.lon))) {
+      resolved = {
+        lat: Number(resp.json.lat),
+        lon: Number(resp.json.lon),
+        accuracy: Number(resp.json.range) || 800,
+        address: '',
+        source: 'OpenCelliD'
+      };
+    }
+  } else {
+    const payload = JSON.stringify({
+      token: apiKey,
+      radio: mapRadioForCellApi(cell.radio),
+      mcc: Number(cell.mcc),
+      mnc: Number(cell.mnc),
+      cells: [{ lac: cell.tac || 0, cid: cell.cellId }],
+      address: 1
+    });
+    const resp = await fetchJsonHttps('https://us1.unwiredlabs.com/v2/process.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
+      body: payload
+    });
+    if (resp?.status === 200 && resp.json?.status === 'ok') {
+      resolved = {
+        lat: Number(resp.json.lat),
+        lon: Number(resp.json.lon),
+        accuracy: Number(resp.json.accuracy) || 750,
+        address: typeof resp.json.address === 'string' ? resp.json.address : '',
+        source: 'UnwiredLabs Cell Geolocation'
+      };
+    }
+  }
+
+  if (resolved && Number.isFinite(resolved.lat) && Number.isFinite(resolved.lon) && (resolved.lat !== 0 || resolved.lon !== 0)) {
+    resolved.cachedAt = Date.now();
+    cellGeoCache[cacheKey] = resolved;
+    return resolved;
+  }
+  return null;
+}
+
+function scheduleAreaResolution(deviceId, lat, lon) {
+  const nLat = Number(lat);
+  const nLon = Number(lon);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLon) || (nLat === 0 && nLon === 0)) return;
+  const key = `${nLat.toFixed(3)},${nLon.toFixed(3)}`;
+  const cached = areaGeoCache[key];
+  if (cached && (Date.now() - cached.cachedAt < 86400000)) {
+    if (deviceLocations[deviceId]) {
+      deviceLocations[deviceId].areaName = cached.areaName;
+      deviceLocations[deviceId].areaSource = cached.source;
+    }
+    return;
+  }
+  resolveAreaName(nLat, nLon).then(entry => {
+    const cur = deviceLocations[deviceId];
+    if (entry && cur && Number(cur.latitude).toFixed(3) === nLat.toFixed(3) && Number(cur.longitude).toFixed(3) === nLon.toFixed(3)) {
+      cur.areaName = entry.areaName;
+      cur.areaSource = entry.source;
+    }
+  }).catch(() => {});
+}
 
 function resolveIpGeo(ip) {
   return new Promise((resolve) => {
@@ -651,11 +871,20 @@ app.post('/api/phone/poll', (req, res) => {
 
   if (body.location) {
     const loc = body.location;
+    const cellTower = normalizeCellTower(loc.cellTower);
     const hasValidGps = loc.provider && loc.provider !== 'none' && (loc.latitude !== 0 || loc.longitude !== 0);
+    const existing = deviceLocations[deviceId];
 
     if (hasValidGps) {
       // Tier 1 (Active GPS / Network fix) or Tier 2 (Cached Last Known)
       const tier = loc.tier || (loc.isLastKnown ? 2 : 1);
+      const sameCoordBucket = existing &&
+        Number(existing.latitude).toFixed(3) === Number(loc.latitude).toFixed(3) &&
+        Number(existing.longitude).toFixed(3) === Number(loc.longitude).toFixed(3);
+      const phoneArea = (typeof loc.areaName === 'string' && loc.areaName.trim()) ? loc.areaName.trim() : '';
+      const areaName = (sameCoordBucket && existing.areaName) ? existing.areaName : phoneArea;
+      const areaSource = (sameCoordBucket && existing.areaSource) ? existing.areaSource : (phoneArea ? 'Device Geocoder' : '');
+
       deviceLocations[deviceId] = {
         deviceId,
         deviceName: dev.deviceName,
@@ -671,17 +900,61 @@ app.post('/api/phone/poll', (req, res) => {
         gpsEnabled: !!loc.gpsEnabled,
         networkEnabled: !!loc.networkEnabled,
         hasPermission: !!loc.hasPermission,
+        cellTower,
+        areaName,
+        areaSource,
         tier,
         clientIp,
         updatedAt: now
       };
+      scheduleAreaResolution(deviceId, loc.latitude, loc.longitude);
     } else {
-      // Tier 3 Fallback: Phone has no GPS fix or GPS is disabled -> Server IP Geolocation
-      resolveIpGeo(clientIp).then(geo => {
+      if (existing && cellTower) {
+        existing.cellTower = cellTower;
+      }
+
+      // Tier 3 (Cell Tower Database Lookup) -> Tier 4 (Server IP Geolocation)
+      (async () => {
+        if (cellTower && cellTower.towerAvailable) {
+          const cellGeo = await resolveCellTowerGeo(cellTower);
+          if (cellGeo) {
+            const cur = deviceLocations[deviceId];
+            if (!cur || cur.tier >= 3 || (now - cur.updatedAt > 300000)) {
+              deviceLocations[deviceId] = {
+                deviceId,
+                deviceName: dev.deviceName,
+                latitude: cellGeo.lat,
+                longitude: cellGeo.lon,
+                accuracy: cellGeo.accuracy || 750,
+                altitude: 0,
+                speed: 0,
+                bearing: 0,
+                provider: 'cell_tower',
+                timestamp: now,
+                isLastKnown: false,
+                gpsEnabled: !!loc.gpsEnabled,
+                networkEnabled: !!loc.networkEnabled,
+                hasPermission: !!loc.hasPermission,
+                cellTower,
+                areaName: cellGeo.address || (cur?.areaName || ''),
+                areaSource: cellGeo.address ? cellGeo.source : (cur?.areaSource || ''),
+                tier: 3,
+                clientIp,
+                updatedAt: now
+              };
+              if (!cellGeo.address) {
+                scheduleAreaResolution(deviceId, cellGeo.lat, cellGeo.lon);
+              }
+            }
+            return;
+          }
+        }
+
+        const geo = await resolveIpGeo(clientIp);
         if (geo && geo.lat && geo.lon) {
-          const existing = deviceLocations[deviceId];
-          // Update if no previous location or if previous was IP geo or stale
-          if (!existing || existing.tier === 3 || (now - existing.updatedAt > 300000)) {
+          const cur = deviceLocations[deviceId];
+          if (!cur || cur.provider === 'ip_geo' || cur.tier >= 4 || (now - cur.updatedAt > 300000)) {
+            const ipArea = [geo.city, geo.region, geo.country].filter(Boolean).join(', ');
             deviceLocations[deviceId] = {
               deviceId,
               deviceName: dev.deviceName,
@@ -697,14 +970,17 @@ app.post('/api/phone/poll', (req, res) => {
               gpsEnabled: !!loc.gpsEnabled,
               networkEnabled: !!loc.networkEnabled,
               hasPermission: !!loc.hasPermission,
-              tier: 3,
+              cellTower,
+              areaName: ipArea,
+              areaSource: 'IP City Estimate',
+              tier: 4,
               ipGeo: geo,
               clientIp,
               updatedAt: now
             };
           }
         }
-      }).catch(() => {});
+      })().catch(() => {});
     }
   }
 

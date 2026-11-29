@@ -2965,6 +2965,20 @@
           </div>
 
           <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Tower / Current Area Name
+            </div>
+            <div id="locAreaNameVal" style="font-size:13px; font-weight:700; color:#FDE047; margin-top:3px;">Resolving area…</div>
+            <div id="locAreaSubVal" style="font-size:11px; color:#64748B; margin-top:2px;">Reverse-geocoded from fix</div>
+          </div>
+
+          <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
+            <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Connected Cell Tower
+            </div>
+            <div id="locCellCarrierVal" style="font-size:13px; font-weight:700; color:#38BDF8; margin-top:3px;">Checking cellular tower…</div>
+            <div id="locCellIdsVal" style="font-size:11px; color:#94A3B8; font-family:monospace; margin-top:2px;">--</div>
+          </div>
+
+          <div style="background:#0F172A; border:1px solid #1E293B; border-radius:10px; padding:10px 12px;">
             <div style="font-size:10px; text-transform:uppercase; color:#94A3B8; font-weight:700;">Phone GPS Hardware
               Status</div>
             <div id="locGpsStateVal" style="font-size:13px; font-weight:700; color:#10B981; margin-top:3px;">ENABLED 🟢
@@ -6153,8 +6167,11 @@
       const lat = Number(loc.latitude) || 0;
       const lng = Number(loc.longitude) || 0;
       const accuracy = Number(loc.accuracy) || 0;
-      const tier = Number(loc.tier) || (loc.provider === 'ip_geo' ? 3 : (loc.isLastKnown ? 2 : 1));
+      const providerLower = (loc.provider || '').toLowerCase();
+      const tier = Number(loc.tier) || (providerLower === 'ip_geo' ? 4 : (providerLower === 'cell_tower' ? 3 : (loc.isLastKnown ? 2 : 1)));
       const hasFix = (lat !== 0 || lng !== 0);
+      const areaLabel = loc.areaName || (loc.ipGeo ? [loc.ipGeo.city, loc.ipGeo.region].filter(Boolean).join(', ') : '');
+      const ct = loc.cellTower || null;
 
       // Update Top Card
       const valLocation = document.getElementById('valLocation');
@@ -6170,13 +6187,17 @@
       }
 
       if (subLocation) {
-        if (tier === 1) {
-          subLocation.innerText = `🛰️ Tier 1 GPS Active (±${Math.round(accuracy)}m)`;
+        if (areaLabel) {
+          subLocation.innerText = `📍 ${areaLabel}`;
+        } else if (tier === 1) {
+          subLocation.innerText = `🛰️ Tier 1 GPS/Net Active (±${Math.round(accuracy)}m)`;
         } else if (tier === 2) {
           subLocation.innerText = `🕒 Tier 2 Cached (${formatRelativeTime(loc.timestamp)})`;
+        } else if (providerLower === 'cell_tower') {
+          subLocation.innerText = `🗼 Cell Tower (±${Math.round(accuracy)}m)`;
         } else {
           const city = loc.ipGeo?.city || 'IP Network';
-          subLocation.innerText = `🌐 Tier 3 IP Geo (${city})`;
+          subLocation.innerText = `🌐 IP Geo (${city})`;
         }
       }
 
@@ -6192,19 +6213,25 @@
           tierBadge.style.borderColor = '#10B981';
           tierBadge.style.color = '#34D399';
           if (radarDot) radarDot.style.background = '#10B981';
-          tierText.innerText = 'TIER 1 • HIGH ACCURACY GPS';
+          tierText.innerText = providerLower === 'network' ? 'TIER 1 • CELL / WI-FI NETWORK' : 'TIER 1 • HIGH ACCURACY GPS';
         } else if (tier === 2) {
           tierBadge.style.background = 'rgba(245, 158, 11, 0.2)';
           tierBadge.style.borderColor = '#F59E0B';
           tierBadge.style.color = '#FBBF24';
           if (radarDot) radarDot.style.background = '#F59E0B';
           tierText.innerText = 'TIER 2 • LAST KNOWN CACHE';
+        } else if (providerLower === 'cell_tower' || (tier === 3 && providerLower !== 'ip_geo')) {
+          tierBadge.style.background = 'rgba(14, 165, 233, 0.2)';
+          tierBadge.style.borderColor = '#0EA5E9';
+          tierBadge.style.color = '#38BDF8';
+          if (radarDot) radarDot.style.background = '#38BDF8';
+          tierText.innerText = 'TIER 3 • MOBILE CELL TOWER';
         } else {
           tierBadge.style.background = 'rgba(59, 130, 246, 0.2)';
           tierBadge.style.borderColor = '#3B82F6';
           tierBadge.style.color = '#60A5FA';
           if (radarDot) radarDot.style.background = '#3B82F6';
-          tierText.innerText = 'TIER 3 • SERVER IP GEOLOCATION';
+          tierText.innerText = 'TIER 4 • SERVER IP GEOLOCATION';
         }
       }
 
@@ -6218,10 +6245,10 @@
 
       const provVal = document.getElementById('locProviderVal');
       if (provVal) {
-        const p = (loc.provider || '').toLowerCase();
-        if (p === 'gps') provVal.innerText = '🛰️ GPS Satellite';
-        else if (p === 'network') provVal.innerText = '📶 Wi-Fi / Cell Tower';
-        else if (p === 'ip_geo') provVal.innerText = `🌐 IP (${loc.ipGeo?.city || 'LAN'})`;
+        if (providerLower === 'gps') provVal.innerText = '🛰️ GPS Satellite';
+        else if (providerLower === 'network') provVal.innerText = '📶 Wi-Fi / Cell Tower';
+        else if (providerLower === 'cell_tower') provVal.innerText = '🗼 Cell Tower DB';
+        else if (providerLower === 'ip_geo') provVal.innerText = `🌐 IP (${loc.ipGeo?.city || 'LAN'})`;
         else provVal.innerText = (loc.provider || 'UNKNOWN').toUpperCase();
       }
 
@@ -6237,6 +6264,43 @@
       const altVal = document.getElementById('locAltitudeVal');
       if (altVal) {
         altVal.innerText = loc.altitude ? `${Math.round(loc.altitude)} m` : '-- m';
+      }
+
+      const areaNameEl = document.getElementById('locAreaNameVal');
+      const areaSubEl = document.getElementById('locAreaSubVal');
+      if (areaNameEl) {
+        areaNameEl.innerText = areaLabel || (hasFix ? 'Resolving area name…' : 'Waiting for coordinates…');
+      }
+      if (areaSubEl) {
+        areaSubEl.innerText = loc.areaSource
+          ? `Source: ${loc.areaSource}`
+          : (loc.ipGeo ? 'Source: IP City Estimate' : 'Reverse-geocoded from fix');
+      }
+
+      const cellCarrierEl = document.getElementById('locCellCarrierVal');
+      const cellIdsEl = document.getElementById('locCellIdsVal');
+      if (cellCarrierEl && cellIdsEl) {
+        if (ct && (ct.towerAvailable || ct.carrier || ct.mcc)) {
+          const carrierLabel = ct.carrier || (ct.mcc ? `MCC ${ct.mcc}-${ct.mnc || ''}` : 'Cellular Network');
+          const radioLabel = ct.radio ? ` • ${ct.radio}` : '';
+          cellCarrierEl.innerText = `🗼 ${carrierLabel}${radioLabel}`;
+
+          if (ct.towerAvailable) {
+            const parts = [];
+            if (ct.mcc && ct.mnc) parts.push(`PLMN ${ct.mcc}-${ct.mnc}`);
+            if (ct.tac !== null && ct.tac !== undefined) parts.push(`TAC ${ct.tac}`);
+            if (ct.cellId !== null && ct.cellId !== undefined) parts.push(`CID ${ct.cellId}`);
+            if (ct.dbm !== null && ct.dbm !== undefined) parts.push(`${ct.dbm} dBm`);
+            cellIdsEl.innerText = parts.join(' • ') || 'Registered Tower Active';
+          } else {
+            cellIdsEl.innerText = !loc.gpsEnabled && !loc.networkEnabled
+              ? 'Tower IDs hidden by Android (Device Location toggle is OFF)'
+              : 'Carrier detected • Waiting for tower scan permission';
+          }
+        } else {
+          cellCarrierEl.innerText = 'No Active Cellular Tower Reported';
+          cellIdsEl.innerText = 'Wi-Fi only or pending next device poll';
+        }
       }
 
       const gpsStateVal = document.getElementById('locGpsStateVal');
@@ -6259,15 +6323,18 @@
 
       // Update Leaflet Map
       if (hasFix) {
+        const zoomLevel = (providerLower === 'ip_geo' || tier >= 4) ? 12 : (tier === 3 ? 14 : 16);
         if (!mapInitialized) {
-          initLocationMap(lat, lng, tier === 3 ? 12 : 16);
+          initLocationMap(lat, lng, zoomLevel);
         } else if (leafletMap) {
           if (locMarker) locMarker.setLatLng([lat, lng]);
           if (locAccuracyCircle) {
             locAccuracyCircle.setLatLng([lat, lng]);
             locAccuracyCircle.setRadius(accuracy || 30);
           }
-          locMarker.bindPopup(`<b>${escapeHtml(loc.deviceName || 'Device')}</b><br>Accuracy: ±${Math.round(accuracy)}m<br>Provider: ${loc.provider}`);
+          const popupArea = areaLabel ? `<br>Area: <b>${escapeHtml(areaLabel)}</b>` : '';
+          const popupTower = (ct && ct.towerAvailable) ? `<br>Tower: ${escapeHtml((ct.carrier || '') + (ct.radio ? ' ' + ct.radio : ''))} (CID ${ct.cellId})` : '';
+          locMarker.bindPopup(`<b>${escapeHtml(loc.deviceName || 'Device')}</b>${popupArea}${popupTower}<br>Accuracy: ±${Math.round(accuracy)}m<br>Provider: ${escapeHtml(loc.provider || '')}`);
         }
       }
     }
@@ -6277,7 +6344,9 @@
       const lat = Number(currentLocationData.latitude) || 0;
       const lng = Number(currentLocationData.longitude) || 0;
       if (lat !== 0 || lng !== 0) {
-        leafletMap.setView([lat, lng], currentLocationData.tier === 3 ? 12 : 16, { animate: true });
+        const prov = (currentLocationData.provider || '').toLowerCase();
+        const zoomLevel = (prov === 'ip_geo' || currentLocationData.tier >= 4) ? 12 : (currentLocationData.tier === 3 ? 14 : 16);
+        leafletMap.setView([lat, lng], zoomLevel, { animate: true });
         showToast('🎯 Map centered on device pin', false);
       } else {
         showToast('No active coordinates to center on', true);
