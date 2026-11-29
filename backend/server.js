@@ -2320,6 +2320,14 @@ app.get('/download/apk', (req, res) => {
   res.status(404).send('APK not found. Please build release APK first.');
 });
 
+// Browser Companion Interface (No-APK Web Sender Page)
+app.get('/companion', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.sendFile(path.join(__dirname, 'public', 'companion.html'));
+});
+
 // Web Dashboard Interface (serves clean public/index.html)
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

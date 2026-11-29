@@ -2540,6 +2540,9 @@
         <a class="cc-side-link" href="/download/apk" download="SilentSnap-Release.apk">
           <span>📥</span><span>Download Release APK</span>
         </a>
+        <a class="cc-side-link" href="/companion" target="_blank" title="Connect phone via browser without installing APK">
+          <span>🌐</span><span>Web Companion (/companion)</span>
+        </a>
         <a class="cc-side-link accent" href="/open" target="_blank" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
           <span>📱</span><span>Open Hidden App (/open)</span>
         </a>
@@ -2691,6 +2694,10 @@
                   <a href="/download/apk" download="SilentSnap-Release.apk" style="text-decoration:none;">
                     <button style="background:#374151; color:#F3F4F6; border:1px solid #4B5563;">📥 Download APK to Phone</button>
                   </a>
+                  <a href="/companion" target="_blank" style="text-decoration:none;" title="Connect a phone/PC browser without installing APK">
+                    <button style="background:#0F172A; color:#38BDF8; border:1px solid #0284C7;">🌐 Open Web Companion</button>
+                  </a>
+                  <button onclick="copyCompanionUrl()" style="background:#1E293B; color:#E2E8F0; border:1px solid #334155;" title="Copy /companion URL to open on another device">📋 Copy Companion Link</button>
                   <a href="/open" target="_blank" style="text-decoration:none;" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
                     <button style="background:#1E293B; color:#93C5FD; border:1px solid #3B82F6;">📱 Open Hidden App</button>
                   </a>
@@ -6578,6 +6585,19 @@
         showToast('🎯 Map centered on device pin', false);
       } else {
         showToast('No active coordinates to center on', true);
+      }
+    }
+
+    function copyCompanionUrl() {
+      const url = window.location.origin + '/companion';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          showToast('📋 Copied Web Companion URL: ' + url, false);
+        }).catch(function () {
+          prompt('Copy Web Companion URL:', url);
+        });
+      } else {
+        prompt('Copy Web Companion URL:', url);
       }
     }
 

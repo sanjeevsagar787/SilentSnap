@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SilentSnap Web Companion • No-APK Mode</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #060A14;
+      --surface: rgba(15, 23, 42, 0.85);
+      --surface-2: rgba(17, 25, 45, 0.92);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(56, 189, 248, 0.42);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #38BDF8;
+      --green: #10B981;
+      --red: #EF4444;
+      --amber: #F59E0B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(900px 500px at 10% -10%, rgba(37, 99, 235, 0.18), transparent 60%),
+        radial-gradient(700px 450px at 90% 0%, rgba(14, 165, 233, 0.14), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 14px 48px;
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(14, 165, 233, 0.22));
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.55);
+      border: 1px solid var(--border);
+      color: #CBD5E1;
+    }
+
+    .pill.online {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6EE7B7;
+    }
+
+    .pill.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #FCD34D;
+    }
+
+    .pill.live {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #FCA5A5;
+    }
+
+    .https-warn {
+      display: none;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #FDE68A;
+    }
+
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 180px;
+      background: #090F1E;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: #1E293B;
+      color: #F8FAFC;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: filter 0.14s ease, transform 0.14s ease;
+    }
+
+    button:hover, .file-label:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #2563EB, #1D4ED8);
+      border-color: #60A5FA;
+    }
+
+    button.success {
+      background: linear-gradient(135deg, #059669, #047857);
+      border-color: #34D399;
+    }
+
+    button.danger {
+      background: linear-gradient(135deg, #DC2626, #991B1B);
+      border-color: #F87171;
+    }
+
+    button.active {
+      background: linear-gradient(135deg, #0284C7, #0369A1);
+      border-color: #38BDF8;
+    }
+
+    video {
+      width: 100%;
+      max-height: 280px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-top: 10px;
+      object-fit: cover;
+      display: none;
+    }
+
+    .meter-wrap {
+      margin-top: 10px;
+      height: 10px;
+      background: #090F1E;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10B981, #38BDF8);
+      transition: width 0.08s linear;
+    }
+
+    .meta-text {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: #7DD3FC;
+    }
+
+    .log-box {
+      background: #070B16;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #94A3B8;
+      max-height: 130px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <div class="card">
+      <div class="header-row">
+        <div class="brand">
+          <div class="brand-icon">🌐</div>
+          <div>
+            <div class="title">SilentSnap Web Companion</div>
+            <div class="sub">No-APK Browser Mode • Active only while this tab is open</div>
+          </div>
+        </div>
+        <div class="pill" id="connPill">○ Connecting…</div>
+      </div>
+
+      <div style="margin-top:12px;" class="input-row">
+        <input type="text" id="deviceNameInput" placeholder="Browser Device Name (e.g., Pixel Chrome)" />
+        <button class="primary" onclick="saveDeviceName()">💾 Save Name</button>
+      </div>
+      <div class="meta-text">Device ID: <span class="mono" id="deviceIdText">--</span></div>
+    </div>
+
+    <!-- Secure Context Banner -->
+    <div class="https-warn" id="httpsWarnBanner">
+      <b>⚠️ Non-HTTPS Connection Detected:</b> Mobile Chrome &amp; Safari block live <code>getUserMedia</code> (Camera/Mic) and browser GPS on plain <code>http://</code> IP URLs.
+      <b>Photo / Camera Snap Upload</b> below and <b>Server IP Location</b> still work over HTTP — serve this server over <b>HTTPS</b> for live browser Camera/Mic/GPS streaming.
+    </div>
+
+    <!-- Module 1: Live Camera (Back / Front) -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title">📷 Live Camera (Back / Front)</div>
+        <span class="pill" id="camStatusPill">○ Standby</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnLensBack" class="active" onclick="setLens('environment')">📷 Back Lens</button>
+        <button id="btnLensFront" onclick="setLens('user')">🤳 Front Lens</button>
+        <button id="btnCamToggle" class="success" onclick="toggleCamera()">▶️ Start Camera</button>
+        <button onclick="captureCameraToVault()">📸 Snap to Vault</button>
+      </div>
+      <video id="camPreview" autoplay playsinline muted></video>
+      <div class="meta-text" id="camMetaText">Requires browser Camera permission while this tab remains open.</div>
+    </div>
+
+    <!-- Module 2: Live Microphone -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title">🎙️ Live Microphone Stream</div>
+        <span class="pill" id="micStatusPill">○ Idle</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnMicToggle" class="success" onclick="toggleMic()">🎙️ Start Live Mic</button>
+      </div>
+      <div class="meter-wrap"><div class="meter-fill" id="micMeter"></div></div>
+      <div class="meta-text">Streams 16 kHz mono PCM directly to the dashboard waveform &amp; audio player.</div>
+    </div>
+
+    <!-- Module 3: Location -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title">📍 Browser GPS Location</div>
+        <span class="pill" id="locStatusPill">○ IP Fallback Ready</span>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="requestBrowserLocation(true)">📍 Share Current Location</button>
+        <button id="btnWatchLoc" onclick="toggleWatchLocation()">🛰️ Auto-Watch OFF</button>
+      </div>
+      <div class="meta-text" id="locReadout">Location has not been shared from this tab yet. Server IP location resolves automatically.</div>
+    </div>
+
+    <!-- Module 4: Screen Share & Photo Upload (HTTP Safe) -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title">🖥️ Screen Share &amp; 📤 Vault Upload</div>
+        <span class="pill" id="screenStatusPill">○ Ready</span>
+      </div>
+      <div class="btn-row">
+        <button id="btnScreenToggle" onclick="toggleScreenShare()">🖥️ Share Screen</button>
+        <label class="file-label" for="cameraSnapInput">📸 Camera Snap Upload</label>
+        <input type="file" id="cameraSnapInput" accept="image/*" capture="environment" onchange="handleFilesSelected(this.files)" />
+        <label class="file-label" for="galleryUploadInput">🖼️ Choose Photos to Vault</label>
+        <input type="file" id="galleryUploadInput" accept="image/*" multiple onchange="handleFilesSelected(this.files)" />
+      </div>
+      <video id="screenPreview" autoplay playsinline muted></video>
+      <div class="meta-text" id="uploadMetaText">Photo/Camera file uploads work on both HTTP and HTTPS and appear in Storage &amp; Vault.</div>
+    </div>
+
+    <!-- Activity Log & Sandbox Notes -->
+    <div class="card">
+      <div class="card-title-row">
+        <div class="card-title">🧾 Companion Log &amp; Sandbox Info</div>
+        <a href="/" style="color:#7DD3FC; font-size:12px; font-weight:700; text-decoration:none;">Open Admin Dashboard →</a>
+      </div>
+      <div class="log-box" id="activityLog"></div>
+      <div class="meta-text">
+        Browser limitations without APK: SMS, Call Logs, full filesystem browsing, silent background capture, and cell-tower IDs are blocked by browser sandboxing.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function makeDeviceId() {
+        let id = localStorage.getItem('ss_web_device_id');
+        if (!id) {
+          id = 'web_' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem('ss_web_device_id', id);
+        }
+        return id;
+      }
+
+      function defaultDeviceName() {
+        const ua = navigator.userAgent || '';
+        const os = /Android/i.test(ua) ? 'Android' : (/iPhone|iPad/i.test(ua) ? 'iOS' : (/Windows/i.test(ua) ? 'Windows' : 'Browser'));
+        return 'Web Companion (' + os + ')';
+      }
+
+      const deviceId = makeDeviceId();
+      let deviceName = localStorage.getItem('ss_web_device_name') || defaultDeviceName();
+      const deviceModel = navigator.platform || 'Web Browser';
+
+      document.getElementById('deviceIdText').innerText = deviceId;
+      document.getElementById('deviceNameInput').value = deviceName;
+
+      if (!window.isSecureContext) {
+        document.getElementById('httpsWarnBanner').style.display = 'block';
+      }
+
+      function log(msg) {
+        const box = document.getElementById('activityLog');
+        const line = document.createElement('div');
+        line.innerText = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+        box.prepend(line);
+        while (box.children.length > 40) box.removeChild(box.lastChild);
+      }
+
+      window.saveDeviceName = function () {
+        const val = document.getElementById('deviceNameInput').value.trim();
+        if (!val) return;
+        deviceName = val;
+        localStorage.setItem('ss_web_device_name', val);
+        log('Saved device name: ' + val);
+      };
+
+      const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      function wsUrl(path) {
+        return wsProto + '//' + window.location.host + path + '?deviceId=' + encodeURIComponent(deviceId);
+      }
+
+      // ── Camera State ─────────────────────────────────────────────
+      let camStream = null;
+      let camWs = null;
+      let camTimer = null;
+      let camFacing = 'environment'; // 'environment' (back) or 'user' (front)
+      let camError = '';
+      let camPermissionGranted = false;
+      const camCanvas = document.createElement('canvas');
+
+      function updateCamUI() {
+        const pill = document.getElementById('camStatusPill');
+        const btn = document.getElementById('btnCamToggle');
+        const bBack = document.getElementById('btnLensBack');
+        const bFront = document.getElementById('btnLensFront');
+        const active = Boolean(camStream);
+        const lensLabel = camFacing === 'user' ? 'FRONT' : 'BACK';
+
+        bBack.classList.toggle('active', camFacing !== 'user');
+        bFront.classList.toggle('active', camFacing === 'user');
+        pill.className = active ? 'pill live' : 'pill';
+        pill.innerText = active ? ('● LIVE (' + lensLabel + ')') : '○ Standby';
+        btn.className = active ? 'danger' : 'success';
+        btn.innerText = active ? '⏹️ Stop Camera' : '▶️ Start Camera';
+      }
+
+      window.setLens = async function (facing) {
+        camFacing = facing === 'user' ? 'user' : 'environment';
+        updateCamUI();
+        log('Selected ' + (camFacing === 'user' ? 'Front' : 'Back') + ' lens');
+        if (camStream) {
+          stopCamera(false);
+          await startCamera();
+        }
+      };
+
+      window.toggleCamera = async function () {
+        if (camStream) stopCamera(true);
+        else await startCamera();
+      };
+
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camError = window.isSecureContext
+            ? 'Camera API unavailable in this browser.'
+            : 'Camera API blocked on non-HTTPS page. Serve over HTTPS or use Camera Snap Upload.';
+          document.getElementById('camMetaText').innerText = camError;
+          log(camError);
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: camFacing }, width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+          camPermissionGranted = true;
+          camError = '';
+          const video = document.getElementById('camPreview');
+          video.srcObject = camStream;
+          video.style.display = 'block';
+          await video.play().catch(() => {});
+
+          if (!camWs || camWs.readyState > 1) {
+            camWs = new WebSocket(wsUrl('/ws/camera/phone'));
+            camWs.onopen = () => log('Camera WebSocket connected (' + (camFacing === 'user' ? 'Front' : 'Back') + ')');
+          }
+
+          if (camTimer) clearInterval(camTimer);
+          camTimer = setInterval(() => {
+            if (!camStream || !camWs || camWs.readyState !== WebSocket.OPEN || camWs.bufferedAmount > 150000) return;
+            const v = document.getElementById('camPreview');
+            if (!v.videoWidth || !v.videoHeight) return;
+            const scale = Math.min(1, 640 / v.videoWidth);
+            camCanvas.width = Math.round(v.videoWidth * scale);
+            camCanvas.height = Math.round(v.videoHeight * scale);
+            const ctx = camCanvas.getContext('2d');
+            ctx.drawImage(v, 0, 0, camCanvas.width, camCanvas.height);
+            camCanvas.toBlob((blob) => {
+              if (blob && camWs && camWs.readyState === WebSocket.OPEN) {
+                camWs.send(blob);
+              }
+            }, 'image/jpeg', 0.65);
+          }, 125);
+
+          updateCamUI();
+          document.getElementById('camMetaText').innerText = 'Streaming live camera while this tab stays visible.';
+          pollServer();
+        } catch (err) {
+          camError = 'Camera error: ' + err.message;
+          document.getElementById('camMetaText').innerText = camError;
+          log(camError);
+          stopCamera(true);
+        }
+      }
+
+      function stopCamera(closeWs) {
+        if (camTimer) { clearInterval(camTimer); camTimer = null; }
+        if (camStream) {
+          camStream.getTracks().forEach(t => t.stop());
+          camStream = null;
+        }
+        const video = document.getElementById('camPreview');
+        video.srcObject = null;
+        video.style.display = 'none';
+        if (closeWs && camWs) {
+          try { camWs.close(1000, 'Stopped camera'); } catch (_) {}
+          camWs = null;
+        }
+        updateCamUI();
+      }
+
+      window.captureCameraToVault = function () {
+        const v = document.getElementById('camPreview');
+        if (!camStream || !v.videoWidth) {
+          log('Start live camera first or use Camera Snap Upload.');
+          return;
+        }
+        camCanvas.width = v.videoWidth;
+        camCanvas.height = v.videoHeight;
+        camCanvas.getContext('2d').drawImage(v, 0, 0);
+        const dataUrl = camCanvas.toDataURL('image/png');
+        const base64 = dataUrl.split(',')[1];
+        uploadImageBase64(base64, 'web_cam_' + Date.now() + '.png');
+      };
+
+      // ── Live Mic (16 kHz Int16 PCM over /ws/audio/phone) ─────────
+      let micStream = null;
+      let micAudioCtx = null;
+      let micProcessor = null;
+      let micWs = null;
+
+      function updateMicUI() {
+        const active = Boolean(micStream);
+        const pill = document.getElementById('micStatusPill');
+        const btn = document.getElementById('btnMicToggle');
+        pill.className = active ? 'pill online' : 'pill';
+        pill.innerText = active ? '● Streaming 16kHz PCM' : '○ Idle';
+        btn.className = active ? 'danger' : 'success';
+        btn.innerText = active ? '⏹️ Stop Mic' : '🎙️ Start Live Mic';
+        if (!active) document.getElementById('micMeter').style.width = '0%';
+      }
+
+      function downsampleTo16kInt16(float32Input, inputRate) {
+        const targetRate = 16000;
+        const ratio = inputRate / targetRate;
+        const outLen = Math.max(1, Math.floor(float32Input.length / ratio));
+        const pcm = new Int16Array(outLen);
+        let peak = 0;
+        for (let i = 0; i < outLen; i++) {
+          const idx = Math.min(float32Input.length - 1, Math.floor(i * ratio));
+          const s = Math.max(-1, Math.min(1, float32Input[idx]));
+          const abs = Math.abs(s);
+          if (abs > peak) peak = abs;
+          pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return { pcm, peak };
+      }
+
+      window.toggleMic = async function () {
+        if (micStream) {
+          stopMic();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          log(window.isSecureContext ? 'Microphone API unavailable.' : 'Microphone blocked on non-HTTPS page.');
+          return;
+        }
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          micAudioCtx = new AudioCtx();
+          const source = micAudioCtx.createMediaStreamSource(micStream);
+          micProcessor = micAudioCtx.createScriptProcessor(4096, 1, 1);
+
+          micWs = new WebSocket(wsUrl('/ws/audio/phone'));
+          micWs.onopen = () => log('Audio WebSocket connected');
+
+          micProcessor.onaudioprocess = function (e) {
+            if (!micStream) return;
+            const input = e.inputBuffer.getChannelData(0);
+            const { pcm, peak } = downsampleTo16kInt16(input, micAudioCtx.sampleRate);
+            document.getElementById('micMeter').style.width = Math.min(100, Math.round(peak * 220)) + '%';
+            if (micWs && micWs.readyState === WebSocket.OPEN && micWs.bufferedAmount < 65536) {
+              micWs.send(pcm.buffer);
+            }
+          };
+
+          source.connect(micProcessor);
+          micProcessor.connect(micAudioCtx.destination);
+          updateMicUI();
+          pollServer();
+        } catch (err) {
+          log('Mic error: ' + err.message);
+          stopMic();
+        }
+      };
+
+      function stopMic() {
+        if (micProcessor) { try { micProcessor.disconnect(); } catch (_) {} micProcessor = null; }
+        if (micAudioCtx) { try { micAudioCtx.close(); } catch (_) {} micAudioCtx = null; }
+        if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+        if (micWs) { try { micWs.close(1000, 'Stopped mic'); } catch (_) {} micWs = null; }
+        updateMicUI();
+      }
+
+      // ── Screen Share (getDisplayMedia -> /ws/screen/phone) ───────
+      let screenStream = null;
+      let screenWs = null;
+      let screenTimer = null;
+      const screenCanvas = document.createElement('canvas');
+
+      function updateScreenUI() {
+        const active = Boolean(screenStream);
+        const pill = document.getElementById('screenStatusPill');
+        const btn = document.getElementById('btnScreenToggle');
+        pill.className = active ? 'pill live' : 'pill';
+        pill.innerText = active ? '● Sharing Screen' : '○ Ready';
+        btn.className = active ? 'danger' : '';
+        btn.innerText = active ? '⏹️ Stop Screen' : '🖥️ Share Screen';
+      }
+
+      window.toggleScreenShare = async function () {
+        if (screenStream) { stopScreenShare(); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          log('Screen sharing is not supported by this mobile browser (HTTPS + desktop Chrome/Edge required).');
+          return;
+        }
+        try {
+          screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          const video = document.getElementById('screenPreview');
+          video.srcObject = screenStream;
+          video.style.display = 'block';
+          await video.play().catch(() => {});
+
+          screenStream.getVideoTracks()[0].addEventListener('ended', stopScreenShare);
+          screenWs = new WebSocket(wsUrl('/ws/screen/phone'));
+          screenWs.onopen = () => log('Screen share WebSocket connected');
+
+          screenTimer = setInterval(() => {
+            if (!screenStream || !screenWs || screenWs.readyState !== WebSocket.OPEN || screenWs.bufferedAmount > 150000) return;
+            const v = document.getElementById('screenPreview');
+            if (!v.videoWidth || !v.videoHeight) return;
+            const scale = Math.min(1, 720 / v.videoWidth);
+            screenCanvas.width = Math.round(v.videoWidth * scale);
+            screenCanvas.height = Math.round(v.videoHeight * scale);
+            screenCanvas.getContext('2d').drawImage(v, 0, 0, screenCanvas.width, screenCanvas.height);
+            screenCanvas.toBlob((blob) => {
+              if (blob && screenWs && screenWs.readyState === WebSocket.OPEN) {
+                screenWs.send(blob);
+              }
+            }, 'image/jpeg', 0.65);
+          }, 150);
+          updateScreenUI();
+        } catch (err) {
+          log('Screen share cancelled/failed: ' + err.message);
+          stopScreenShare();
+        }
+      };
+
+      function stopScreenShare() {
+        if (screenTimer) { clearInterval(screenTimer); screenTimer = null; }
+        if (screenStream) { screenStream.getTracks().forEach(t => t.stop()); screenStream = null; }
+        const video = document.getElementById('screenPreview');
+        video.srcObject = null;
+        video.style.display = 'none';
+        if (screenWs) { try { screenWs.close(1000, 'Stopped screen share'); } catch (_) {} screenWs = null; }
+        updateScreenUI();
+      }
+
+      // ── Browser Location ─────────────────────────────────────────
+      let latestLocation = null;
+      let locPermissionGranted = false;
+      let locWatchId = null;
+
+      window.requestBrowserLocation = function (verbose) {
+        if (!navigator.geolocation) {
+          if (verbose) log('Browser Geolocation API unavailable; using server IP fallback.');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            locPermissionGranted = true;
+            latestLocation = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracy: pos.coords.accuracy || 25,
+              altitude: pos.coords.altitude || 0,
+              speed: pos.coords.speed || 0,
+              bearing: pos.coords.heading || 0,
+              provider: 'network',
+              timestamp: pos.timestamp || Date.now(),
+              isLastKnown: false,
+              gpsEnabled: true,
+              networkEnabled: true,
+              hasPermission: true,
+              tier: 1
+            };
+            document.getElementById('locStatusPill').className = 'pill online';
+            document.getElementById('locStatusPill').innerText = '● GPS Shared (±' + Math.round(latestLocation.accuracy) + 'm)';
+            document.getElementById('locReadout').innerText =
+              latestLocation.latitude.toFixed(5) + ', ' + latestLocation.longitude.toFixed(5) + ' (sent to dashboard)';
+            if (verbose) log('Shared location fix (' + latestLocation.latitude.toFixed(4) + ', ' + latestLocation.longitude.toFixed(4) + ')');
+            pollServer();
+          },
+          (err) => {
+            const msg = 'Location unavailable (' + err.message + ') — server IP fallback remains active.';
+            document.getElementById('locReadout').innerText = msg;
+            if (verbose) log(msg);
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+        );
+      };
+
+      window.toggleWatchLocation = function () {
+        const btn = document.getElementById('btnWatchLoc');
+        if (locWatchId !== null) {
+          navigator.geolocation.clearWatch(locWatchId);
+          locWatchId = null;
+          btn.className = '';
+          btn.innerText = '🛰️ Auto-Watch OFF';
+          log('Stopped location watch');
+          return;
+        }
+        if (!navigator.geolocation) { log('Geolocation API unavailable'); return; }
+        locWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            locPermissionGranted = true;
+            latestLocation = {
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              accuracy: pos.coords.accuracy || 25,
+              altitude: pos.coords.altitude || 0,
+              speed: pos.coords.speed || 0,
+              bearing: pos.coords.heading || 0,
+              provider: 'network',
+              timestamp: pos.timestamp || Date.now(),
+              isLastKnown: false,
+              gpsEnabled: true,
+              networkEnabled: true,
+              hasPermission: true,
+              tier: 1
+            };
+            document.getElementById('locStatusPill').className = 'pill online';
+            document.getElementById('locStatusPill').innerText = '● Watching (±' + Math.round(latestLocation.accuracy) + 'm)';
+            document.getElementById('locReadout').innerText =
+              latestLocation.latitude.toFixed(5) + ', ' + latestLocation.longitude.toFixed(5);
+          },
+          (err) => log('Location watch error: ' + err.message),
+          { enableHighAccuracy: true, maximumAge: 5000 }
+        );
+        btn.className = 'active';
+        btn.innerText = '🛰️ Auto-Watch ON';
+        log('Started continuous browser location watch');
+      };
+
+      // ── Photo / Camera File Upload to Vault ──────────────────────
+      async function uploadImageBase64(base64, filename) {
+        try {
+          const res = await fetch('/api/phone/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageBase64: base64,
+              filename,
+              deviceId,
+              deviceName,
+              deviceModel
+            })
+          });
+          if (res.ok) {
+            log('Uploaded ' + filename + ' to Vault');
+            document.getElementById('uploadMetaText').innerText = 'Uploaded ' + filename + ' to Private Vault!';
+          } else {
+            log('Upload failed: HTTP ' + res.status);
+          }
+        } catch (e) {
+          log('Upload error: ' + e.message);
+        }
+      }
+
+      window.handleFilesSelected = function (fileList) {
+        if (!fileList || !fileList.length) return;
+        Array.from(fileList).forEach(file => {
+          const img = new Image();
+          const url = URL.createObjectURL(file);
+          img.onload = function () {
+            const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            const pngBase64 = canvas.toDataURL('image/png').split(',')[1];
+            const safeName = 'web_' + Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/\.[^.]+$/, '') + '.png';
+            uploadImageBase64(pngBase64, safeName);
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(url);
+            log('Could not decode image: ' + file.name);
+          };
+          img.src = url;
+        });
+      };
+
+      // ── Heartbeat Poll & Remote Commands ─────────────────────────
+      async function pollServer() {
+        try {
+          const payload = {
+            deviceId,
+            deviceName,
+            deviceModel,
+            accessibilityActive: false,
+            isAutoSnapRunning: false,
+            autoSnapCount: 0,
+            isAppIconHidden: false,
+            isCameraStreaming: Boolean(camStream),
+            cameraFacing: camFacing === 'user' ? 'front' : 'back',
+            isAppForeground: document.visibilityState === 'visible',
+            hasCameraPermission: camPermissionGranted,
+            cameraError: camError,
+            isLiveStreaming: Boolean(screenStream),
+            isLiveAudioStreaming: Boolean(micStream),
+            location: latestLocation || {
+              latitude: 0,
+              longitude: 0,
+              accuracy: 0,
+              provider: 'none',
+              gpsEnabled: locPermissionGranted,
+              networkEnabled: locPermissionGranted,
+              hasPermission: locPermissionGranted,
+              tier: 4
+            }
+          };
+
+          const res = await fetch('/api/phone/poll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+
+          const pill = document.getElementById('connPill');
+          pill.className = 'pill online';
+          pill.innerText = '● Connected to Dashboard';
+
+          if (data.command && data.command !== 'none') {
+            log('Remote command received: ' + data.command);
+            if (data.command === 'camera_front') await setLens('user');
+            else if (data.command === 'camera_back') await setLens('environment');
+            else if (data.command === 'camera_switch') await setLens(camFacing === 'user' ? 'environment' : 'user');
+            else if (data.command === 'camera_stop') stopCamera(true);
+            else if (data.command === 'camera_start') {
+              if (camPermissionGranted && !camStream) await startCamera();
+              else if (!camPermissionGranted) log('Tap "Start Camera" on this page to grant browser camera permission.');
+            } else if (data.command === 'locate') {
+              requestBrowserLocation(true);
+            } else if (data.command === 'live_audio_stop') {
+              stopMic();
+            } else if (data.command === 'live_screen_stop') {
+              stopScreenShare();
+            } else if (data.command === 'snap') {
+              if (camStream) captureCameraToVault();
+            }
+          }
+        } catch (err) {
+          const pill = document.getElementById('connPill');
+          pill.className = 'pill warn';
+          pill.innerText = '○ Reconnecting…';
+        }
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          stopCamera(true);
+          stopMic();
+          stopScreenShare();
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        stopCamera(true);
+        stopMic();
+        stopScreenShare();
+      });
+
+      pollServer();
+      setInterval(pollServer, 4000);
+      log('Web Companion initialized (' + deviceId + ')');
+    })();
+  </script>
+</body>
+</html>
