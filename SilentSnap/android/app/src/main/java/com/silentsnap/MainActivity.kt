@@ -25,6 +25,7 @@ class MainActivity : ReactActivity() {
 
   override fun onResume() {
     super.onResume()
+    LiveCameraManager.setForegroundState(true)
     try {
       CloudSyncManager.start(applicationContext)
     } catch (_: Exception) {}
@@ -37,6 +38,11 @@ class MainActivity : ReactActivity() {
         Toast.LENGTH_LONG
       ).show()
     }
+  }
+
+  override fun onPause() {
+    LiveCameraManager.setForegroundState(false)
+    super.onPause()
   }
 
   private fun requestAppPermissionsIfNeeded() {

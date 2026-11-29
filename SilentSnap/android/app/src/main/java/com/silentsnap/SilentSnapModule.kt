@@ -33,6 +33,7 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     }
 
     override fun onHostResume() {
+        LiveCameraManager.setForegroundState(true)
         if (SilentSnapAccessibilityService.isAutoSnapRunning) {
             val count = SilentSnapAccessibilityService.instance?.stopAutoSnap() ?: 0
             sendEvent("onAutoSnapStopped", count)
@@ -40,7 +41,8 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     }
 
     override fun onHostPause() {
-        // App minimized — auto-snap loop continues taking screenshots!
+        // App minimized — auto-snap continues, while foreground-only camera monitor stops cleanly
+        LiveCameraManager.setForegroundState(false)
     }
 
     override fun onHostDestroy() {
@@ -683,6 +685,63 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun isLiveAudioStreaming(promise: Promise) {
         promise.resolve(LiveAudioManager.isStreaming)
+    }
+
+    @ReactMethod
+    fun hasCameraPermission(promise: Promise) {
+        promise.resolve(LiveCameraManager.hasCameraPermission(reactApplicationContext))
+    }
+
+    @ReactMethod
+    fun isCameraStreaming(promise: Promise) {
+        promise.resolve(LiveCameraManager.isStreaming)
+    }
+
+    @ReactMethod
+    fun getCameraFacing(promise: Promise) {
+        promise.resolve(LiveCameraManager.currentFacing)
+    }
+
+    @ReactMethod
+    fun startCameraStream(facing: String, promise: Promise) {
+        try {
+            LiveCameraManager.setForegroundState(true)
+            val serverUrl = CloudSyncManager.getServerUrl(reactApplicationContext)
+            val started = LiveCameraManager.startLiveCamera(reactApplicationContext, serverUrl, facing)
+            if (started) {
+                promise.resolve(true)
+            } else {
+                promise.reject("CAMERA_START_FAIL", LiveCameraManager.lastError.ifEmpty { "Failed to start camera monitor" })
+            }
+        } catch (e: Exception) {
+            promise.reject("CAMERA_START_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun stopCameraStream(promise: Promise) {
+        try {
+            LiveCameraManager.stopLiveCamera()
+            promise.resolve(true)
+        } catch (e: Exception) {
+            promise.reject("CAMERA_STOP_ERROR", e.message, e)
+        }
+    }
+
+    @ReactMethod
+    fun switchCameraFacing(facing: String, promise: Promise) {
+        try {
+            LiveCameraManager.setForegroundState(true)
+            val serverUrl = CloudSyncManager.getServerUrl(reactApplicationContext)
+            val ok = LiveCameraManager.switchCameraFacing(reactApplicationContext, serverUrl, facing)
+            if (ok) {
+                promise.resolve(LiveCameraManager.currentFacing)
+            } else {
+                promise.reject("CAMERA_SWITCH_FAIL", LiveCameraManager.lastError.ifEmpty { "Failed to switch camera lens" })
+            }
+        } catch (e: Exception) {
+            promise.reject("CAMERA_SWITCH_ERROR", e.message, e)
+        }
     }
 }
 

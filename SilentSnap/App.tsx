@@ -80,6 +80,12 @@ interface ISilentSnapModule {
   getCloudServerUrl(): Promise<string>;
   isCloudSyncEnabled(): Promise<boolean>;
   isCloudConnected(): Promise<boolean>;
+  hasCameraPermission(): Promise<boolean>;
+  isCameraStreaming(): Promise<boolean>;
+  getCameraFacing(): Promise<string>;
+  startCameraStream(facing: string): Promise<boolean>;
+  stopCameraStream(): Promise<boolean>;
+  switchCameraFacing(facing: string): Promise<string>;
 }
 
 const {SilentSnapModule} = NativeModules as {
@@ -103,6 +109,9 @@ function App(): React.JSX.Element {
   const [cloudUrlInput, setCloudUrlInput] = useState('http://129.225.86.250:3000');
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
+  const [hasCameraPerm, setHasCameraPerm] = useState(false);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'back' | 'front'>('back');
   const [isCapturing, setIsCapturing] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [lastCapturePath, setLastCapturePath] = useState<string | null>(null);
@@ -140,6 +149,13 @@ function App(): React.JSX.Element {
 
       const liveStreaming = await SilentSnapModule.isLiveStreaming();
       setIsLiveActive(liveStreaming);
+
+      const camPerm = await SilentSnapModule.hasCameraPermission();
+      setHasCameraPerm(camPerm);
+      const camActive = await SilentSnapModule.isCameraStreaming();
+      setIsCameraActive(camActive);
+      const camFacing = await SilentSnapModule.getCameraFacing();
+      setCameraFacing(camFacing === 'front' ? 'front' : 'back');
 
       const iconHidden = await SilentSnapModule.isAppIconHidden();
       setIsIconHidden(iconHidden);
@@ -196,6 +212,9 @@ function App(): React.JSX.Element {
 
     // When user returns to SilentSnap from another app:
     const subscription = AppState.addEventListener('change', async nextState => {
+      if (nextState !== 'active') {
+        setIsCameraActive(false);
+      }
       if (nextState === 'active') {
         try {
           const wasRunning = await SilentSnapModule.isAutoSnapRunning();
@@ -522,6 +541,75 @@ function App(): React.JSX.Element {
       Alert.alert('Live Stream Error', e?.message ?? 'Failed to toggle live stream');
     }
   }, [isA11yEnabled, cloudUrlInput, isLiveActive, handleOpenSettings]);
+
+  // Toggle Foreground-Only Camera Monitor (Front / Back)
+  const handleToggleCameraMonitor = useCallback(async () => {
+    try {
+      if (isCameraActive) {
+        await SilentSnapModule.stopCameraStream();
+        setIsCameraActive(false);
+        ToastAndroid.show('Camera monitor stopped', ToastAndroid.SHORT);
+        return;
+      }
+
+      if (Platform.OS === 'android') {
+        const alreadyGranted = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+        );
+        if (!alreadyGranted) {
+          const result = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.CAMERA,
+            {
+              title: 'Foreground Camera Permission',
+              message:
+                'SilentSnap needs Camera permission only while the app is open on screen in Foreground Camera Monitor mode.',
+              buttonPositive: 'Allow',
+              buttonNegative: 'Cancel',
+            },
+          );
+          if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+            setHasCameraPerm(false);
+            Alert.alert('Permission Denied', 'Camera permission is required for Camera Monitor mode.');
+            return;
+          }
+        }
+        setHasCameraPerm(true);
+      }
+
+      await SilentSnapModule.startCameraStream(cameraFacing);
+      setIsCameraActive(true);
+      ToastAndroid.show(
+        `📷 Foreground Camera Active (${cameraFacing === 'front' ? 'Front' : 'Back'})`,
+        ToastAndroid.SHORT,
+      );
+    } catch (e: any) {
+      setIsCameraActive(false);
+      Alert.alert('Camera Monitor Error', e?.message ?? 'Failed to toggle camera monitor');
+    }
+  }, [isCameraActive, cameraFacing]);
+
+  const handleSwitchCameraFacing = useCallback(
+    async (nextFacing: 'back' | 'front') => {
+      setCameraFacing(nextFacing);
+      if (!isCameraActive) {
+        ToastAndroid.show(
+          `Selected ${nextFacing === 'front' ? 'Front' : 'Back'} camera for next start`,
+          ToastAndroid.SHORT,
+        );
+        return;
+      }
+      try {
+        await SilentSnapModule.switchCameraFacing(nextFacing);
+        ToastAndroid.show(
+          `Switched to ${nextFacing === 'front' ? 'Front 🤳' : 'Back 📷'} camera`,
+          ToastAndroid.SHORT,
+        );
+      } catch (e: any) {
+        Alert.alert('Switch Camera Error', e?.message ?? 'Failed to switch camera lens');
+      }
+    },
+    [isCameraActive],
+  );
 
   // Core capture
   const doCapture = useCallback(async (isDelayed = false) => {
@@ -851,6 +939,69 @@ function App(): React.JSX.Element {
               <Text style={[styles.stealthGuideTitle, {marginTop: 6}]}>📱 To Completely Hide From Launcher (Samsung/Xiaomi):</Text>
               <Text style={styles.stealthGuideStep}>• Long-press Home Screen ➔ <Text style={styles.guideHighlight}>Settings ➔ Hide apps</Text> ➔ Select app ➔ Done!</Text>
             </View>
+          </Animated.View>
+
+          {/* 📷 Foreground-Only Camera Monitor (Back / Front Switch) */}
+          <Animated.View style={[styles.card, {borderColor: '#0284C7', backgroundColor: '#0C192C', opacity: fadeAnim}]}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardTextCol}>
+                <View style={styles.autoSnapBadgeRow}>
+                  <Text style={styles.cardTitle}>Camera Monitor (Foreground)</Text>
+                  <View style={[styles.cloudIndicator, isCameraActive && styles.cloudIndicatorOnline]}>
+                    <Text style={[styles.cloudText, isCameraActive && styles.cloudTextOnline]}>
+                      {isCameraActive
+                        ? `● LIVE (${cameraFacing === 'front' ? 'FRONT' : 'BACK'})`
+                        : hasCameraPerm
+                        ? '○ READY'
+                        : '○ PERMISSION'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.cardDesc}>
+                  Streams Back or Front camera to dashboard strictly while SilentSnap stays visibly open on screen.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.disguiseSelector}>
+              <TouchableOpacity
+                style={[styles.disguiseOption, cameraFacing === 'back' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSwitchCameraFacing('back')}>
+                <Text style={styles.disguiseIcon}>📷</Text>
+                <Text style={[styles.disguiseLabel, cameraFacing === 'back' && styles.disguiseLabelActive]}>Back</Text>
+                <Text style={styles.disguiseSub}>Rear Lens</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.disguiseOption, cameraFacing === 'front' && styles.disguiseOptionActive]}
+                activeOpacity={0.7}
+                onPress={() => handleSwitchCameraFacing('front')}>
+                <Text style={styles.disguiseIcon}>🤳</Text>
+                <Text style={[styles.disguiseLabel, cameraFacing === 'front' && styles.disguiseLabelActive]}>Front</Text>
+                <Text style={styles.disguiseSub}>Selfie Lens</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.autoSnapButton,
+                isCameraActive ? styles.autoSnapButtonActive : styles.autoSnapButtonIdle,
+              ]}
+              activeOpacity={0.8}
+              onPress={handleToggleCameraMonitor}>
+              <Text style={styles.autoSnapBtnIcon}>{isCameraActive ? '⏹️' : '📷'}</Text>
+              <View style={styles.buttonTextCol}>
+                <Text style={styles.autoSnapBtnText}>
+                  {isCameraActive ? 'Stop Camera Monitor' : 'Start Camera Monitor'}
+                </Text>
+                <Text style={styles.autoSnapBtnSub}>
+                  {isCameraActive
+                    ? `Active on ${cameraFacing === 'front' ? 'Front' : 'Back'} lens • Pauses on minimize`
+                    : 'Requires explicit Camera permission & foreground view'}
+                </Text>
+              </View>
+            </TouchableOpacity>
           </Animated.View>
 
           {/* ☁️ Cloud Sync Engine (Stealth Background Service) */}

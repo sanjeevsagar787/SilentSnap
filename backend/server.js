@@ -328,7 +328,7 @@ loadDevicesRegistry();
 let globalLatestScreenshot = null;
 let globalLatestScreenshotBytes = null;
 
-// Real-Time Live Screen In-Memory Relay (Zero Disk Wear)
+// Real-Time Live Screen & Foreground Camera In-Memory Relay (Zero Disk Wear)
 let globalLatestLiveFrameBytes = null;
 let globalLatestLiveDeviceId = null;
 let globalLastLiveFrameTime = null;
@@ -336,9 +336,58 @@ const liveStreamListeners = {}; // deviceId -> [sendFrameFn]
 const phoneScreenSockets = {};  // deviceId -> ws
 const clientScreenSockets = {}; // deviceId -> Set<ws>
 
-function broadcastScreenFrame(deviceId, frameBuffer) {
-  // Relay binary JPEG frame directly to targeted web clients
-  const devClients = clientScreenSockets[deviceId];
+const mediaRelayChannels = {
+  screen: {
+    startCmd: 'live_screen_start',
+    stopCmd: 'live_screen_stop',
+    heartbeatCmd: 'live_screen_heartbeat',
+    label: 'Live screen',
+    icon: '📺',
+    deviceBytesField: 'latestLiveFrameBytes',
+    deviceTimeField: 'lastLiveFrameTime',
+    statusBoolField: 'isLiveStreaming',
+    globalBytes: () => globalLatestLiveFrameBytes,
+    setGlobal: (bytes, devId, now) => {
+      globalLatestLiveFrameBytes = bytes;
+      globalLatestLiveDeviceId = devId;
+      globalLastLiveFrameTime = now;
+    },
+    getGlobalTime: () => globalLastLiveFrameTime,
+    httpListeners: liveStreamListeners,
+    phoneSockets: phoneScreenSockets,
+    clientSockets: clientScreenSockets
+  },
+  camera: {
+    startCmd: 'camera_start',
+    stopCmd: 'camera_stop',
+    heartbeatCmd: 'camera_heartbeat',
+    label: 'Foreground camera',
+    icon: '📷',
+    deviceBytesField: 'latestCameraFrameBytes',
+    deviceTimeField: 'lastCameraFrameTime',
+    statusBoolField: 'isCameraStreaming',
+    globalBytes: () => globalLatestCameraFrameBytes,
+    setGlobal: (bytes, devId, now) => {
+      globalLatestCameraFrameBytes = bytes;
+      globalLatestCameraDeviceId = devId;
+      globalLastCameraFrameTime = now;
+    },
+    getGlobalTime: () => globalLastCameraFrameTime,
+    httpListeners: {},
+    phoneSockets: {},
+    clientSockets: {}
+  }
+};
+
+let globalLatestCameraFrameBytes = null;
+let globalLatestCameraDeviceId = null;
+let globalLastCameraFrameTime = null;
+
+function broadcastMediaFrame(channelKey, deviceId, frameBuffer) {
+  const ch = mediaRelayChannels[channelKey];
+  if (!ch) return;
+
+  const devClients = ch.clientSockets[deviceId];
   if (devClients && devClients.size > 0) {
     devClients.forEach(client => {
       if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 262144) {
@@ -347,8 +396,7 @@ function broadcastScreenFrame(deviceId, frameBuffer) {
     });
   }
 
-  // Relay binary JPEG frame directly to global ('all') web clients
-  const allClients = clientScreenSockets['__global__'];
+  const allClients = ch.clientSockets['__global__'];
   if (allClients && allClients.size > 0) {
     allClients.forEach(client => {
       if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 262144) {
@@ -356,6 +404,10 @@ function broadcastScreenFrame(deviceId, frameBuffer) {
       }
     });
   }
+}
+
+function broadcastScreenFrame(deviceId, frameBuffer) {
+  broadcastMediaFrame('screen', deviceId, frameBuffer);
 }
 
 // Real-Time Live Audio In-Memory Relay (Zero Disk Wear)
@@ -1315,6 +1367,12 @@ app.post('/api/cmd/:action', (req, res) => {
     'live_screen_start',
     'live_screen_stop',
     'live_screen_heartbeat',
+    'camera_start',
+    'camera_stop',
+    'camera_front',
+    'camera_back',
+    'camera_switch',
+    'camera_heartbeat',
     'live_audio_start',
     'live_audio_stop',
     'live_audio_heartbeat',
@@ -1615,6 +1673,12 @@ app.get('/api/status', (req, res) => {
     isLiveStreaming: selected?.status?.isLiveStreaming ?? false,
     hasLiveFrame: Boolean(selected ? selected.latestLiveFrameBytes : globalLatestLiveFrameBytes),
     isLiveAudioStreaming: selected?.status?.isLiveAudioStreaming ?? false,
+    isCameraStreaming: selected?.status?.isCameraStreaming ?? false,
+    cameraFacing: selected?.status?.cameraFacing || 'back',
+    isAppForeground: selected?.status?.isAppForeground ?? false,
+    hasCameraPermission: selected?.status?.hasCameraPermission ?? false,
+    cameraError: selected?.status?.cameraError || '',
+    hasCameraFrame: Boolean(selected ? selected.latestCameraFrameBytes : globalLatestCameraFrameBytes),
     smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0),
     callLogsCount: selected ? (deviceCallLogs[selected.deviceId]?.length || 0) : Object.values(deviceCallLogs).reduce((sum, arr) => sum + arr.length, 0),
     location: (selected ? deviceLocations[selected.deviceId] : null) || null
@@ -1860,30 +1924,73 @@ app.get('/api/screenshot/latest', (req, res) => {
 // Real-Time Live Screen Streaming Endpoints
 // ==========================================
 
-// 1. Single Live Frame (for lightweight polling / canvas / snapshot)
-app.get('/api/live/frame', (req, res) => {
-  const targetDevice = req.query.deviceId;
-  const now = Date.now();
-
-  let buf = null;
-  if (targetDevice && targetDevice !== 'all' && devices[targetDevice]?.latestLiveFrameBytes) {
-    buf = devices[targetDevice].latestLiveFrameBytes;
-  } else if (globalLatestLiveFrameBytes) {
-    buf = globalLatestLiveFrameBytes;
-  } else if (globalLatestScreenshotBytes) {
-    buf = globalLatestScreenshotBytes;
+function getLatestMediaBytes(channelKey, targetDevice) {
+  const ch = mediaRelayChannels[channelKey];
+  if (!ch) return null;
+  if (targetDevice && targetDevice !== 'all' && devices[targetDevice]?.[ch.deviceBytesField]) {
+    return devices[targetDevice][ch.deviceBytesField];
   }
+  const g = ch.globalBytes();
+  if (g) return g;
+  return channelKey === 'screen' ? globalLatestScreenshotBytes : null;
+}
 
+function queueChannelCommand(targetDevice, cmd) {
+  if (!cmd) return;
+  if (targetDevice === 'all' || !targetDevice) {
+    Object.values(devices).forEach(d => d.commandQueue.push(cmd));
+  } else if (devices[targetDevice]) {
+    devices[targetDevice].commandQueue.push(cmd);
+  }
+}
+
+function serveLatestMediaFrame(req, res, channelKey) {
+  const buf = getLatestMediaBytes(channelKey, req.query.deviceId);
   if (!buf) {
-    return res.status(404).json({ error: 'No live frame available' });
+    return res.status(404).json({ error: `No ${channelKey} frame available` });
   }
-
   res.setHeader('Content-Type', 'image/jpeg');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
   res.send(buf);
-});
+}
+
+function handleMediaHeartbeat(req, res, channelKey) {
+  const ch = mediaRelayChannels[channelKey];
+  const target = req.query.deviceId || req.body?.deviceId || 'all';
+  if (ch) queueChannelCommand(target, ch.heartbeatCmd);
+  res.json({ success: true, timestamp: Date.now() });
+}
+
+function getMediaStatusHandler(req, res, channelKey) {
+  const ch = mediaRelayChannels[channelKey];
+  const targetDevice = req.query.deviceId;
+  const now = Date.now();
+  const dev = (targetDevice && targetDevice !== 'all') ? devices[targetDevice] : null;
+  const lastTime = dev ? dev[ch.deviceTimeField] : ch.getGlobalTime();
+  const isStreaming = dev ? Boolean(dev.status?.[ch.statusBoolField]) : Object.values(devices).some(d => d.status?.[ch.statusBoolField]);
+  const isFresh = lastTime ? (now - lastTime < 5000) : false;
+
+  res.json({
+    active: isStreaming || isFresh,
+    hasFrame: Boolean(dev ? dev[ch.deviceBytesField] : ch.globalBytes()),
+    lastFrameTime: lastTime,
+    secondsSinceLastFrame: lastTime ? Math.round((now - lastTime) / 1000) : null,
+    ...(channelKey === 'camera' ? {
+      facing: dev?.status?.cameraFacing || 'back',
+      isAppForeground: Boolean(dev?.status?.isAppForeground),
+      hasCameraPermission: Boolean(dev?.status?.hasCameraPermission),
+      cameraError: dev?.status?.cameraError || ''
+    } : {})
+  });
+}
+
+// 1. Single Live Frame (for lightweight polling / canvas / snapshot)
+app.get('/api/live/frame', (req, res) => serveLatestMediaFrame(req, res, 'screen'));
+
+// 1B. Single Foreground Camera Frame (polling fallback)
+app.get('/api/camera/frame', (req, res) => serveLatestMediaFrame(req, res, 'camera'));
 
 // 2. Real-Time MJPEG Multipart Stream (Browser renders directly in <img> tag)
 app.get('/api/live/stream', (req, res) => {
@@ -1905,11 +2012,8 @@ app.get('/api/live/stream', (req, res) => {
     } catch (_) {}
   };
 
-  // Immediately send the latest available frame
-  let currentBuf = (targetDevice !== 'all' && devices[targetDevice]?.latestLiveFrameBytes)
-    ? devices[targetDevice].latestLiveFrameBytes
-    : globalLatestLiveFrameBytes;
-  if (currentBuf) {
+  const currentBuf = getLatestMediaBytes('screen', targetDevice);
+  if (currentBuf && currentBuf !== globalLatestScreenshotBytes) {
     sendFrame(currentBuf);
   }
 
@@ -1919,12 +2023,7 @@ app.get('/api/live/stream', (req, res) => {
   }
   liveStreamListeners[listenerKey].push(sendFrame);
 
-  // Automatically start live stream if device is online
-  if (targetDevice === 'all') {
-    Object.values(devices).forEach(d => d.commandQueue.push('live_screen_start'));
-  } else if (devices[targetDevice]) {
-    devices[targetDevice].commandQueue.push('live_screen_start');
-  }
+  queueChannelCommand(targetDevice, 'live_screen_start');
 
   req.on('close', () => {
     if (liveStreamListeners[listenerKey]) {
@@ -1933,34 +2032,13 @@ app.get('/api/live/stream', (req, res) => {
   });
 });
 
-// 3. Live Stream Viewer Heartbeat (keeps stream alive on phone)
-app.post('/api/live/heartbeat', (req, res) => {
-  const target = req.query.deviceId || req.body?.deviceId || 'all';
-  if (target === 'all') {
-    Object.values(devices).forEach(d => d.commandQueue.push('live_screen_heartbeat'));
-  } else if (devices[target]) {
-    devices[target].commandQueue.push('live_screen_heartbeat');
-  }
-  res.json({ success: true, timestamp: Date.now() });
-});
+// 3. Live Stream & Foreground Camera Viewer Heartbeats
+app.post('/api/live/heartbeat', (req, res) => handleMediaHeartbeat(req, res, 'screen'));
+app.post('/api/camera/heartbeat', (req, res) => handleMediaHeartbeat(req, res, 'camera'));
 
-// 4. Live Stream Status Endpoint
-app.get('/api/live/status', (req, res) => {
-  const targetDevice = req.query.deviceId;
-  const now = Date.now();
-
-  const dev = (targetDevice && targetDevice !== 'all') ? devices[targetDevice] : null;
-  const lastTime = dev ? dev.lastLiveFrameTime : globalLastLiveFrameTime;
-  const isStreaming = dev ? Boolean(dev.status?.isLiveStreaming) : Object.values(devices).some(d => d.status?.isLiveStreaming);
-  const isFresh = lastTime ? (now - lastTime < 5000) : false;
-
-  res.json({
-    active: isStreaming || isFresh,
-    hasFrame: Boolean(dev ? dev.latestLiveFrameBytes : globalLatestLiveFrameBytes),
-    lastFrameTime: lastTime,
-    secondsSinceLastFrame: lastTime ? Math.round((now - lastTime) / 1000) : null
-  });
-});
+// 4. Live Stream & Foreground Camera Status Endpoints
+app.get('/api/live/status', (req, res) => getMediaStatusHandler(req, res, 'screen'));
+app.get('/api/camera/status', (req, res) => getMediaStatusHandler(req, res, 'camera'));
 
 // ==========================================
 // Real-Time Live Audio Streaming Endpoints
@@ -2270,111 +2348,105 @@ wss.on('connection', (ws, req) => {
       }
     }
 
-    // 0A. Phone Screen Source (Pure Binary WebSocket JPEG Stream)
-    if (pathname === '/ws/screen/phone') {
+    function attachBinaryPhoneSocket(channelKey) {
+      const ch = mediaRelayChannels[channelKey];
       const devId = (deviceId === 'all') ? 'default_device' : deviceId;
       ws.isPhone = true;
       ws.deviceId = devId;
-      phoneScreenSockets[devId] = ws;
-      console.log(`[SilentSnap WS] 📺 Phone screen stream connected: ${devId}`);
+      ch.phoneSockets[devId] = ws;
+      console.log(`[SilentSnap WS] ${ch.icon} ${ch.label} phone stream connected: ${devId}`);
 
       ws.on('message', (data, isBinary) => {
-        if (isBinary) {
-          const now = Date.now();
-          if (!devices[devId]) {
-            devices[devId] = {
-              deviceId: devId,
-              deviceName: 'Android Device',
-              deviceModel: '',
-              commandQueue: [],
-              latestScreenshot: null
-            };
-          }
-          devices[devId].lastSeen = now;
-          devices[devId].lastLiveFrameTime = now;
-          devices[devId].latestLiveFrameBytes = data;
-          globalLatestLiveFrameBytes = data;
-          globalLatestLiveDeviceId = devId;
-          globalLastLiveFrameTime = now;
-
-          // Dispatch to legacy MJPEG / HTTP stream listeners if active
-          if (liveStreamListeners[devId] && liveStreamListeners[devId].length > 0) {
-            liveStreamListeners[devId].forEach(listener => {
-              try { listener(data); } catch (_) {}
-            });
-          }
-          if (liveStreamListeners['__global__'] && liveStreamListeners['__global__'].length > 0) {
-            liveStreamListeners['__global__'].forEach(listener => {
-              try { listener(data); } catch (_) {}
-            });
-          }
-
-          // Relay binary JPEG frame directly over WebSocket to browser clients
-          broadcastScreenFrame(devId, data);
+        if (!isBinary) return;
+        const now = Date.now();
+        if (!devices[devId]) {
+          devices[devId] = {
+            deviceId: devId,
+            deviceName: 'Android Device',
+            deviceModel: '',
+            commandQueue: [],
+            latestScreenshot: null
+          };
         }
+        devices[devId].lastSeen = now;
+        devices[devId][ch.deviceTimeField] = now;
+        devices[devId][ch.deviceBytesField] = data;
+        ch.setGlobal(data, devId, now);
+
+        [devId, '__global__'].forEach(key => {
+          const listeners = ch.httpListeners[key];
+          if (listeners && listeners.length > 0) {
+            listeners.forEach(fn => { try { fn(data); } catch (_) {} });
+          }
+        });
+
+        broadcastMediaFrame(channelKey, devId, data);
       });
 
       ws.on('error', (err) => {
-        console.warn(`[SilentSnap WS] 📺 Phone screen socket error (${devId}):`, err.message);
+        console.warn(`[SilentSnap WS] ${ch.icon} Phone ${channelKey} socket error (${devId}):`, err.message);
       });
 
       ws.on('close', () => {
-        if (phoneScreenSockets[devId] === ws) {
-          delete phoneScreenSockets[devId];
-          console.log(`[SilentSnap WS] 📺 Phone screen stream disconnected: ${devId}`);
+        if (ch.phoneSockets[devId] === ws) {
+          delete ch.phoneSockets[devId];
+          console.log(`[SilentSnap WS] ${ch.icon} ${ch.label} phone stream disconnected: ${devId}`);
         }
       });
-
-      return;
     }
 
-    // 0B. Browser Client Screen Listener (Pure Binary WebSocket JPEG Stream)
-    if (pathname === '/ws/screen/client' || pathname === '/ws/live-stream') {
+    function attachBinaryClientSocket(channelKey) {
+      const ch = mediaRelayChannels[channelKey];
       ws.isClient = true;
       ws.targetDevice = deviceId;
       const listenerKey = (deviceId === 'all') ? '__global__' : deviceId;
-      if (!clientScreenSockets[listenerKey]) {
-        clientScreenSockets[listenerKey] = new Set();
+      if (!ch.clientSockets[listenerKey]) {
+        ch.clientSockets[listenerKey] = new Set();
       }
-      clientScreenSockets[listenerKey].add(ws);
-      console.log(`[SilentSnap WS] 📺 Browser screen listener connected: target=${deviceId}`);
+      ch.clientSockets[listenerKey].add(ws);
+      console.log(`[SilentSnap WS] ${ch.icon} Browser ${channelKey} listener connected: target=${deviceId}`);
 
-      // Immediately send latest live frame if available
-      const currentBuf = (deviceId !== 'all' && devices[deviceId]?.latestLiveFrameBytes)
-        ? devices[deviceId].latestLiveFrameBytes
-        : globalLatestLiveFrameBytes;
+      const currentBuf = (deviceId !== 'all' && devices[deviceId]?.[ch.deviceBytesField])
+        ? devices[deviceId][ch.deviceBytesField]
+        : ch.globalBytes();
       if (currentBuf) {
-        try {
-          ws.send(currentBuf, { binary: true });
-        } catch (_) {}
+        try { ws.send(currentBuf, { binary: true }); } catch (_) {}
       }
 
-      // Automatically tell target device(s) to start live screen stream
-      if (deviceId === 'all') {
-        Object.values(devices).forEach(d => d.commandQueue.push('live_screen_start'));
-      } else if (devices[deviceId]) {
-        devices[deviceId].commandQueue.push('live_screen_start');
-      }
+      queueChannelCommand(deviceId, ch.startCmd);
 
       ws.on('error', (err) => {
-        console.warn(`[SilentSnap WS] 📺 Browser screen socket error (${deviceId}):`, err.message);
+        console.warn(`[SilentSnap WS] ${ch.icon} Browser ${channelKey} socket error (${deviceId}):`, err.message);
       });
 
       ws.on('close', () => {
-        if (clientScreenSockets[listenerKey]) {
-          clientScreenSockets[listenerKey].delete(ws);
-          if (clientScreenSockets[listenerKey].size === 0) {
-            // No active listeners left for this device, automatically stop screen stream
-            if (deviceId === 'all') {
-              Object.values(devices).forEach(d => d.commandQueue.push('live_screen_stop'));
-            } else if (devices[deviceId]) {
-              devices[deviceId].commandQueue.push('live_screen_stop');
-            }
+        if (ch.clientSockets[listenerKey]) {
+          ch.clientSockets[listenerKey].delete(ws);
+          if (ch.clientSockets[listenerKey].size === 0) {
+            queueChannelCommand(deviceId, ch.stopCmd);
           }
         }
-        console.log(`[SilentSnap WS] 📺 Browser screen listener disconnected: target=${deviceId}`);
+        console.log(`[SilentSnap WS] ${ch.icon} Browser ${channelKey} listener disconnected: target=${deviceId}`);
       });
+    }
 
+    // 0A. Phone Screen & Camera Sources (Pure Binary WebSocket JPEG Streams)
+    if (pathname === '/ws/screen/phone') {
+      attachBinaryPhoneSocket('screen');
+      return;
+    }
+    if (pathname === '/ws/camera/phone') {
+      attachBinaryPhoneSocket('camera');
+      return;
+    }
+
+    // 0B. Browser Client Screen & Camera Listeners (Pure Binary WebSocket JPEG Streams)
+    if (pathname === '/ws/screen/client' || pathname === '/ws/live-stream') {
+      attachBinaryClientSocket('screen');
+      return;
+    }
+    if (pathname === '/ws/camera/client') {
+      attachBinaryClientSocket('camera');
       return;
     }
 

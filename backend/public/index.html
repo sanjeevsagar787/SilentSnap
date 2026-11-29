@@ -2647,6 +2647,7 @@
                 <div class="button-group">
                   <button class="btn-sync" id="btnRetryActive" onclick="retrySelectedDevice()" style="background:linear-gradient(135deg, #10B981, #059669); border:1px solid #34D399; color:#FFF; font-weight:700; box-shadow:0 0 12px rgba(16,185,129,0.35);">⚡ Retry / Activate Device</button>
                   <button class="btn-live-stream" id="btnLiveToggle" onclick="toggleLiveStream()" style="background:linear-gradient(135deg, #DC2626, #991B1B); border:1px solid #EF4444; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(239,68,68,0.4);">🔴 Live Screen Monitor</button>
+                  <button class="btn-live-stream" id="btnCameraOverviewToggle" onclick="openCameraMonitorTab()" style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.35);">📷 Live Camera (Front/Back)</button>
                   <button class="btn-live-stream" id="btnLiveAudioToggle" onclick="toggleLiveAudio()" style="background:linear-gradient(135deg, #059669, #047857); border:1px solid #10B981; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(16,185,129,0.4);">🎙️ Listen Live Mic</button>
                   <button class="btn-sync" onclick="sendCmd('locate')" style="background:linear-gradient(135deg, #0284C7, #0369A1); border:1px solid #38BDF8; color:#FFF; font-weight:700; box-shadow:0 0 14px rgba(56,189,248,0.4);">📍 Locate Device</button>
                   <button class="btn-autosnap" onclick="sendCmd('enable_location')" style="background:linear-gradient(135deg, #7C3AED, #6D28D9); border:1px solid #A78BFA; color:#FFF; font-weight:700;" title="Remotely turn ON GPS via Accessibility Service">⚙️ Turn On GPS</button>
@@ -3019,6 +3020,8 @@
             style="display:inline-flex; background:#0B0F19; border:1px solid #1E293B; border-radius:8px; padding:2px;">
             <button class="mode-tab-btn active" id="tabModeLive" onclick="switchLiveMode('live')">🔴 Live
               Stream</button>
+            <button class="mode-tab-btn" id="tabModeCamera" onclick="switchLiveMode('camera')">📷 Live
+              Camera</button>
             <button class="mode-tab-btn" id="tabModeSnap" onclick="switchLiveMode('snap')">📸 Latest Snap</button>
           </div>
           <button class="btn-live-start" id="btnLiveStart" onclick="startLiveStream()">▶️ Start Live</button>
@@ -3036,6 +3039,27 @@
         </div>
       </div>
 
+      <!-- Foreground Camera Controls Bar -->
+      <div id="cameraControlBar"
+        style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#0B1324; border:1px solid #1E3A5F; border-radius:10px; padding:10px 14px; margin-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="cameraStatePill"
+            style="font-size:11.5px; font-weight:700; color:#93C5FD; background:rgba(37,99,235,0.16); border:1px solid rgba(59,130,246,0.35); padding:4px 10px; border-radius:999px;">
+            📷 Camera Standby (Requires App Open in Foreground)
+          </span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button id="btnCamBack" class="mode-tab-btn active" onclick="switchCameraLens('back')"
+            style="padding:6px 12px; font-size:12px;">📷 Back Lens</button>
+          <button id="btnCamFront" class="mode-tab-btn" onclick="switchCameraLens('front')"
+            style="padding:6px 12px; font-size:12px;">🤳 Front Lens</button>
+          <button id="btnCamStart" class="btn-live-start" onclick="startCameraStream()"
+            style="padding:6px 14px; font-size:12px;">▶️ Start Camera</button>
+          <button id="btnCamStop" class="btn-live-stop" onclick="stopCameraStream()"
+            style="display:none; padding:6px 14px; font-size:12px;">⏹️ Stop Camera</button>
+        </div>
+      </div>
+
       <div class="live-monitor-container" id="liveMonitorWrap">
         <!-- Live Stream Phone Mockup Frame -->
         <div class="phone-mockup-frame" id="phoneMockup">
@@ -3050,9 +3074,25 @@
             <img id="liveStreamImg" src="" alt="Live Phone Screen" style="display:none;"
               onerror="handleLiveStreamError()" onload="handleLiveStreamLoad()" />
 
-            <!-- Mode 2: Static Latest Screenshot -->
+            <!-- Mode 2: Live Foreground Camera Frame -->
+            <img id="liveCameraImg" src="" alt="Live Phone Camera" style="display:none;"
+              onload="handleLiveStreamLoad()" />
+
+            <!-- Mode 3: Static Latest Screenshot -->
             <img id="liveSnapImg" src="/api/screenshot/latest" alt="Latest Screenshot" style="display:none;"
               onclick="openModal(this.src)" />
+
+            <!-- Camera Idle / Foreground Consent Placeholder -->
+            <div id="cameraIdlePlaceholder" style="display:none; padding:28px 20px; text-align:center; color:#94A3B8;">
+              <div style="font-size:46px; margin-bottom:10px;">📷</div>
+              <div style="font-weight:700; color:#F1F5F9; font-size:15px; margin-bottom:6px;">Foreground Camera Monitor
+              </div>
+              <div id="cameraNoticeBanner" style="font-size:12px; color:#94A3B8; line-height:1.45; margin-bottom:14px;">
+                Open SilentSnap visibly on the phone with Camera permission granted, then click <b>"▶️ Start Camera"</b> or toggle <b>Back / Front Lens</b>.
+              </div>
+              <button class="btn-live-start" style="padding:8px 16px; font-size:12px;" onclick="startCameraStream()">📷
+                Start Camera Monitor</button>
+            </div>
 
             <!-- Offline / Idle Placeholder -->
             <div id="liveIdlePlaceholder" style="padding:30px 20px; text-align:center; color:#94A3B8;">
@@ -4549,30 +4589,178 @@
       }
     }
 
+    let liveCameraWs = null;
+    let isCameraActive = false;
+    let cameraFacing = 'back';
+    let cameraHeartbeatTimer = null;
+    let cameraLastFrameTime = Date.now();
+
+    function applyBinaryJpegBlob(imgEl, placeholderEl, blob, latency) {
+      if (!imgEl || !blob || blob.size < 100) return;
+      const objUrl = URL.createObjectURL(blob);
+      const oldSrc = imgEl.src;
+      imgEl.onload = function () {
+        if (oldSrc && oldSrc.startsWith('blob:')) URL.revokeObjectURL(oldSrc);
+        handleLiveStreamLoad(latency);
+      };
+      imgEl.onerror = function () {
+        if (oldSrc && oldSrc.startsWith('blob:')) URL.revokeObjectURL(oldSrc);
+      };
+      imgEl.src = objUrl;
+      if (placeholderEl) placeholderEl.style.display = 'none';
+      imgEl.style.display = 'block';
+    }
+
+    function openCameraMonitorTab() {
+      if (typeof switchDashboardTab === 'function' && currentDashboardTab !== 'all') {
+        switchDashboardTab('live');
+      }
+      switchLiveMode('camera');
+      const liveSection = document.getElementById('liveSection');
+      if (liveSection) liveSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function updateCameraButtonsUI() {
+      const btnBack = document.getElementById('btnCamBack');
+      const btnFront = document.getElementById('btnCamFront');
+      const btnStart = document.getElementById('btnCamStart');
+      const btnStop = document.getElementById('btnCamStop');
+      if (btnBack) btnBack.classList.toggle('active', cameraFacing !== 'front');
+      if (btnFront) btnFront.classList.toggle('active', cameraFacing === 'front');
+      if (btnStart) btnStart.style.display = isCameraActive ? 'none' : 'inline-flex';
+      if (btnStop) btnStop.style.display = isCameraActive ? 'inline-flex' : 'none';
+    }
+
+    function connectLiveCameraWs() {
+      if (liveCameraWs) {
+        try { liveCameraWs.close(); } catch (_) {}
+        liveCameraWs = null;
+      }
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const token = (typeof getAuthToken === 'function') ? getAuthToken() : (sessionStorage.getItem('ss_token') || '');
+      let wsUrl = `${protocol}//${window.location.host}/ws/camera/client?token=${encodeURIComponent(token)}`;
+      wsUrl += (selectedDeviceId && selectedDeviceId !== 'all')
+        ? `&deviceId=${encodeURIComponent(selectedDeviceId)}`
+        : '&deviceId=all';
+
+      const ws = new WebSocket(wsUrl);
+      ws.binaryType = 'blob';
+      liveCameraWs = ws;
+      cameraLastFrameTime = Date.now();
+
+      ws.onmessage = function (event) {
+        if (!isCameraActive || !(event.data instanceof Blob)) return;
+        const now = Date.now();
+        const latency = Math.max(10, Math.min(250, now - cameraLastFrameTime));
+        cameraLastFrameTime = now;
+        applyBinaryJpegBlob(
+          document.getElementById('liveCameraImg'),
+          document.getElementById('cameraIdlePlaceholder'),
+          event.data,
+          latency
+        );
+      };
+
+      ws.onclose = function () {
+        if (isCameraActive) {
+          setTimeout(function () {
+            if (isCameraActive && (!liveCameraWs || liveCameraWs.readyState === WebSocket.CLOSED)) {
+              connectLiveCameraWs();
+            }
+          }, 1500);
+        }
+      };
+    }
+
+    async function startCameraStream() {
+      isCameraActive = true;
+      updateCameraButtonsUI();
+      switchLiveMode('camera');
+      await sendCmd('camera_start');
+      connectLiveCameraWs();
+
+      if (cameraHeartbeatTimer) clearInterval(cameraHeartbeatTimer);
+      cameraHeartbeatTimer = setInterval(async function () {
+        if (!isCameraActive) return;
+        try {
+          await fetch('/api/camera/heartbeat?deviceId=' + encodeURIComponent(selectedDeviceId), { method: 'POST' });
+        } catch (_) {}
+      }, 25000);
+      showToast('📷 Camera monitor requested (requires phone app open in foreground)', false);
+    }
+
+    async function stopCameraStream() {
+      isCameraActive = false;
+      updateCameraButtonsUI();
+      if (liveCameraWs) {
+        try { liveCameraWs.close(1000, 'Stopped camera view'); } catch (_) {}
+        liveCameraWs = null;
+      }
+      if (cameraHeartbeatTimer) {
+        clearInterval(cameraHeartbeatTimer);
+        cameraHeartbeatTimer = null;
+      }
+      const camImg = document.getElementById('liveCameraImg');
+      const camHolder = document.getElementById('cameraIdlePlaceholder');
+      if (camImg) { camImg.src = ''; camImg.style.display = 'none'; }
+      if (camHolder && liveMode === 'camera') camHolder.style.display = 'block';
+      try { await sendCmd('camera_stop'); } catch (_) {}
+    }
+
+    async function switchCameraLens(facing) {
+      cameraFacing = facing === 'front' ? 'front' : 'back';
+      updateCameraButtonsUI();
+      await sendCmd(cameraFacing === 'front' ? 'camera_front' : 'camera_back');
+      if (!isCameraActive) {
+        isCameraActive = true;
+        updateCameraButtonsUI();
+        switchLiveMode('camera');
+        connectLiveCameraWs();
+      }
+      showToast('🔄 Switched lens to ' + (cameraFacing === 'front' ? 'Front 🤳' : 'Back 📷'), false);
+    }
+
     function switchLiveMode(mode) {
       liveMode = mode;
       const tabLive = document.getElementById('tabModeLive');
+      const tabCam = document.getElementById('tabModeCamera');
       const tabSnap = document.getElementById('tabModeSnap');
+      const camBar = document.getElementById('cameraControlBar');
       const liveImg = document.getElementById('liveStreamImg');
+      const camImg = document.getElementById('liveCameraImg');
       const snapImg = document.getElementById('liveSnapImg');
       const placeholder = document.getElementById('liveIdlePlaceholder');
+      const camHolder = document.getElementById('cameraIdlePlaceholder');
+      const infoText = document.getElementById('liveInfoText');
+
+      [tabLive, tabCam, tabSnap].forEach(el => { if (el) el.classList.remove('active'); });
+      if (liveImg) liveImg.style.display = 'none';
+      if (camImg) camImg.style.display = 'none';
+      if (snapImg) snapImg.style.display = 'none';
+      if (placeholder) placeholder.style.display = 'none';
+      if (camHolder) camHolder.style.display = 'none';
+      if (camBar) camBar.style.display = (mode === 'camera') ? 'flex' : 'none';
 
       if (mode === 'live') {
         if (tabLive) tabLive.classList.add('active');
-        if (tabSnap) tabSnap.classList.remove('active');
-        if (snapImg) snapImg.style.display = 'none';
+        if (infoText) infoText.innerText = '💡 100% Invisible Stealth Stream: Captures in-memory frames silently without Android warning popups.';
         if (isLiveActive) {
           if (liveImg) liveImg.style.display = 'block';
-          if (placeholder) placeholder.style.display = 'none';
         } else {
-          if (liveImg) liveImg.style.display = 'none';
           if (placeholder) placeholder.style.display = 'block';
+        }
+      } else if (mode === 'camera') {
+        if (tabCam) tabCam.classList.add('active');
+        if (infoText) infoText.innerText = '📷 Foreground Camera Monitor: Streams Back/Front camera only while SilentSnap stays visibly open on the phone.';
+        updateCameraButtonsUI();
+        if (isCameraActive) {
+          if (camImg && camImg.src) camImg.style.display = 'block';
+          else if (camHolder) camHolder.style.display = 'block';
+        } else {
+          if (camHolder) camHolder.style.display = 'block';
         }
       } else {
         if (tabSnap) tabSnap.classList.add('active');
-        if (tabLive) tabLive.classList.remove('active');
-        if (liveImg) liveImg.style.display = 'none';
-        if (placeholder) placeholder.style.display = 'none';
         if (snapImg) {
           snapImg.style.display = 'block';
           let snapUrl = '/api/screenshot/latest?t=' + Date.now();
@@ -6075,6 +6263,46 @@
         const dot = document.getElementById('audioStatusDot');
         if (dot) dot.style.background = '#10B981';
       }
+
+      // Sync Foreground Camera Monitor Status & Lens
+      if (data.cameraFacing) {
+        cameraFacing = data.cameraFacing === 'front' ? 'front' : 'back';
+      }
+      const camPill = document.getElementById('cameraStatePill');
+      const camNotice = document.getElementById('cameraNoticeBanner');
+      if (camPill) {
+        if (data.isCameraStreaming) {
+          camPill.innerText = `🔴 Camera Live (${cameraFacing === 'front' ? 'Front 🤳' : 'Back 📷'})`;
+          camPill.style.background = 'rgba(239, 68, 68, 0.2)';
+          camPill.style.borderColor = '#EF4444';
+          camPill.style.color = '#FCA5A5';
+        } else if (!data.isAppForeground) {
+          camPill.innerText = '⏸️ App in Background — Open SilentSnap on Phone for Camera';
+          camPill.style.background = 'rgba(245, 158, 11, 0.16)';
+          camPill.style.borderColor = '#F59E0B';
+          camPill.style.color = '#FCD34D';
+        } else if (!data.hasCameraPermission) {
+          camPill.innerText = '⚠️ Camera Permission Not Granted on Phone';
+          camPill.style.background = 'rgba(245, 158, 11, 0.16)';
+          camPill.style.borderColor = '#F59E0B';
+          camPill.style.color = '#FCD34D';
+        } else {
+          camPill.innerText = `🟢 Ready in Foreground (${cameraFacing === 'front' ? 'Front' : 'Back'} Lens)`;
+          camPill.style.background = 'rgba(16, 185, 129, 0.16)';
+          camPill.style.borderColor = '#10B981';
+          camPill.style.color = '#6EE7B7';
+        }
+      }
+      if (camNotice && data.cameraError) {
+        camNotice.innerText = data.cameraError;
+      }
+      if (data.isCameraStreaming && !isCameraActive) {
+        isCameraActive = true;
+        if (liveMode === 'camera') connectLiveCameraWs();
+      } else if (data.isCameraStreaming === false && isCameraActive) {
+        isCameraActive = false;
+      }
+      updateCameraButtonsUI();
 
       // Multi-Tier Location Sync
       if (data.location) {
