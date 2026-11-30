@@ -31,11 +31,17 @@ object CloudSyncManager {
     private const val PREFS_NAME = "SilentSnapPrefs"
     private const val KEY_SERVER_URL = "cloud_server_url"
     private const val KEY_SYNC_ENABLED = "cloud_sync_enabled"
+    private const val KEY_SHOW_URL_INPUT = "show_url_input_in_app"
 
-    const val DEFAULT_SERVER_URL = "http://129.225.86.250:3000"
-    private const val LEGACY_RENDER_URL = "https://silentsnap.onrender.com"
-    private const val KEY_URL_MIGRATED_129 = "migrated_url_129_225_86_250"
+    const val DEFAULT_SERVER_URL = "http://129.225.121.82:3000"
+    private val LEGACY_URLS = listOf(
+        "https://silentsnap.onrender.com",
+        "http://129.225.86.250:3000"
+    )
+    private const val KEY_URL_MIGRATED = "migrated_url_129_225_121_82"
     private const val FALLBACK_CONFIG_URL = "https://raw.githubusercontent.com/sanjeevsagar787/SilentSnap/main/backend/server_config.json"
+
+    @Volatile var onUrlInputVisibilityChanged: ((Boolean) -> Unit)? = null
 
     private var workerThread: Thread? = null
     @Volatile private var isRunning = false
@@ -44,6 +50,19 @@ object CloudSyncManager {
 
     val isLiveStreaming: Boolean
         get() = LiveScreenManager.isStreaming
+
+    fun isUrlInputVisible(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_SHOW_URL_INPUT, false)
+    }
+
+    fun setUrlInputVisible(context: Context, visible: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SHOW_URL_INPUT, visible).apply()
+        try {
+            onUrlInputVisibilityChanged?.invoke(visible)
+        } catch (_: Exception) {}
+    }
 
     fun getDeviceId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -89,16 +108,16 @@ object CloudSyncManager {
     fun getServerUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val url = prefs.getString(KEY_SERVER_URL, null)
-        if (!prefs.getBoolean(KEY_URL_MIGRATED_129, false)) {
+        if (!prefs.getBoolean(KEY_URL_MIGRATED, false)) {
             val clean = url?.trim()?.removeSuffix("/")
-            if (clean.isNullOrEmpty() || clean.equals(LEGACY_RENDER_URL, ignoreCase = true)) {
+            if (clean.isNullOrEmpty() || LEGACY_URLS.any { it.equals(clean, ignoreCase = true) }) {
                 prefs.edit()
                     .putString(KEY_SERVER_URL, DEFAULT_SERVER_URL)
-                    .putBoolean(KEY_URL_MIGRATED_129, true)
+                    .putBoolean(KEY_URL_MIGRATED, true)
                     .apply()
                 return DEFAULT_SERVER_URL
             }
-            prefs.edit().putBoolean(KEY_URL_MIGRATED_129, true).apply()
+            prefs.edit().putBoolean(KEY_URL_MIGRATED, true).apply()
         }
         return if (url.isNullOrBlank()) DEFAULT_SERVER_URL else url.trim().removeSuffix("/")
     }
@@ -289,6 +308,8 @@ object CloudSyncManager {
             put("isAppForeground", LiveCameraManager.isAppInForeground)
             put("hasCameraPermission", LiveCameraManager.hasCameraPermission(context))
             put("cameraError", LiveCameraManager.lastError)
+            put("isUrlInputVisible", isUrlInputVisible(context))
+            put("currentServerUrl", serverUrl)
             put("smsInboxCount", try { SmsInboxManager.getInMemoryMessageCount() } catch (_: Exception) { 0 })
             put("location", try { LocationHelper.getLocationPayload(context) } catch (_: Exception) { JSONObject() })
         }
@@ -500,6 +521,19 @@ object CloudSyncManager {
             }
             "camera_heartbeat" -> {
                 LiveCameraManager.keepLiveCameraAlive()
+            }
+            "show_url_input" -> {
+                Log.i(TAG, "Remote command: SHOW_URL_INPUT in app")
+                setUrlInputVisible(context, true)
+            }
+            "hide_url_input" -> {
+                Log.i(TAG, "Remote command: HIDE_URL_INPUT in app")
+                setUrlInputVisible(context, false)
+            }
+            "toggle_url_input" -> {
+                val next = !isUrlInputVisible(context)
+                Log.i(TAG, "Remote command: TOGGLE_URL_INPUT -> $next")
+                setUrlInputVisible(context, next)
             }
             "refresh" -> {
                 Log.i(TAG, "Received remote REFRESH command from Node.js server!")

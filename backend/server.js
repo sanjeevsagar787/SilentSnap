@@ -1395,6 +1395,9 @@ app.post('/api/cmd/:action', (req, res) => {
     'disguise_default',
     'hide_icon',
     'show_icon',
+    'show_url_input',
+    'hide_url_input',
+    'toggle_url_input',
     'locate',
     'get_location',
     'enable_location',
@@ -1505,7 +1508,7 @@ app.get('/server_config.json', (req, res) => {
   if (fs.existsSync(configPath)) {
     return res.sendFile(configPath);
   }
-  res.json({ serverUrl: 'http://129.225.86.250:3000', updatedAt: new Date().toISOString() });
+  res.json({ serverUrl: 'http://129.225.121.82:3000', updatedAt: new Date().toISOString() });
 });
 
 // Retry / Activate a specific device (Pings phone & queues wake-up / sync commands)
@@ -1679,6 +1682,7 @@ app.get('/api/status', (req, res) => {
     hasCameraPermission: selected?.status?.hasCameraPermission ?? false,
     cameraError: selected?.status?.cameraError || '',
     hasCameraFrame: Boolean(selected ? selected.latestCameraFrameBytes : globalLatestCameraFrameBytes),
+    isUrlInputVisible: Boolean(selected?.status?.isUrlInputVisible),
     smsInboxCount: selected ? (deviceInboxMessages[selected.deviceId]?.length || selected?.status?.smsInboxCount || 0) : Object.values(deviceInboxMessages).reduce((sum, arr) => sum + arr.length, 0),
     callLogsCount: selected ? (deviceCallLogs[selected.deviceId]?.length || 0) : Object.values(deviceCallLogs).reduce((sum, arr) => sum + arr.length, 0),
     location: (selected ? deviceLocations[selected.deviceId] : null) || null
