@@ -20,9 +20,6 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
 
     init {
         reactContext.addLifecycleEventListener(this)
-        CloudSyncManager.onUrlInputVisibilityChanged = { visible ->
-            sendEvent("onUrlInputVisibilityChanged", visible)
-        }
     }
 
     override fun getName(): String = "SilentSnapModule"
@@ -49,7 +46,6 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
     }
 
     override fun onHostDestroy() {
-        CloudSyncManager.onUrlInputVisibilityChanged = null
         // Even if React Activity is destroyed (e.g. cleared from Recents),
         // SilentSnapAccessibilityService continues running in the background!
     }
@@ -517,21 +513,6 @@ class SilentSnapModule(reactContext: ReactApplicationContext) :
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("SET_CLOUD_CONFIG_ERROR", e.message, e)
-        }
-    }
-
-    @ReactMethod
-    fun isUrlInputVisible(promise: Promise) {
-        promise.resolve(CloudSyncManager.isUrlInputVisible(reactApplicationContext))
-    }
-
-    @ReactMethod
-    fun setUrlInputVisible(visible: Boolean, promise: Promise) {
-        try {
-            CloudSyncManager.setUrlInputVisible(reactApplicationContext, visible)
-            promise.resolve(visible)
-        } catch (e: Exception) {
-            promise.reject("SET_URL_VISIBILITY_ERROR", e.message, e)
         }
     }
 

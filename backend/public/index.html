@@ -2698,7 +2698,6 @@
                     <button style="background:#0F172A; color:#38BDF8; border:1px solid #0284C7;">🌐 Open Web Companion</button>
                   </a>
                   <button onclick="copyCompanionUrl()" style="background:#1E293B; color:#E2E8F0; border:1px solid #334155;" title="Copy /companion URL to open on another device">📋 Copy Companion Link</button>
-                  <button id="btnToggleAppUrlInput" onclick="toggleAppUrlInput()" style="background:#1E293B; color:#FCD34D; border:1px solid #F59E0B;" title="Show or hide the server URL input box inside the Android app">🔧 Show App URL Input</button>
                   <a href="/open" target="_blank" style="text-decoration:none;" title="Open SilentSnap Launcher Page (/open) on phone when icon is hidden">
                     <button style="background:#1E293B; color:#93C5FD; border:1px solid #3B82F6;">📱 Open Hidden App</button>
                   </a>
@@ -3928,41 +3927,9 @@
       }, 1500);
     }
 
-    let currentAppUrlInputVisible = false;
-
-    async function toggleAppUrlInput(forceState) {
-      const targetVisible = (typeof forceState === 'boolean') ? forceState : !currentAppUrlInputVisible;
-      const cmd = targetVisible ? 'show_url_input' : 'hide_url_input';
-      currentAppUrlInputVisible = targetVisible;
-      updateAppUrlInputToggleUI();
-      await sendCmd(cmd);
-      showToast(
-        targetVisible
-          ? '🔧 URL input box unlocked on Android app'
-          : '🙈 URL input hidden on Android app',
-        false
-      );
-    }
-
-    function updateAppUrlInputToggleUI() {
-      const btn = document.getElementById('btnToggleAppUrlInput');
-      if (!btn) return;
-      if (currentAppUrlInputVisible) {
-        btn.innerText = '🙈 Hide App URL Input';
-        btn.style.background = '#78350F';
-        btn.style.borderColor = '#F59E0B';
-        btn.style.color = '#FDE68A';
-      } else {
-        btn.innerText = '🔧 Show App URL Input';
-        btn.style.background = '#1E293B';
-        btn.style.borderColor = '#F59E0B';
-        btn.style.color = '#FCD34D';
-      }
-    }
-
     async function promptMigrateServerUrl() {
       const targetLabel = selectedDeviceId === 'all' ? 'All Connected Devices' : (knownDevices.find(d => d.deviceId === selectedDeviceId)?.deviceName || selectedDeviceId);
-      const newUrl = prompt('Enter new Backend Server URL to migrate [' + targetLabel + ']:\n(e.g., http://129.225.121.82:3000 or your custom domain)', 'http://129.225.121.82:3000');
+      const newUrl = prompt('Enter new Backend Server URL to migrate [' + targetLabel + ']:\n(e.g., http://129.225.86.250:3000 or your custom domain)', 'http://129.225.86.250:3000');
       if (!newUrl || !newUrl.trim()) return;
       const cleanUrl = newUrl.trim();
       if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
@@ -6343,11 +6310,6 @@
         isCameraActive = false;
       }
       updateCameraButtonsUI();
-
-      if (data.isUrlInputVisible !== undefined) {
-        currentAppUrlInputVisible = Boolean(data.isUrlInputVisible);
-        updateAppUrlInputToggleUI();
-      }
 
       // Multi-Tier Location Sync
       if (data.location) {

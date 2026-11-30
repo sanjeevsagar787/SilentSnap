@@ -31,7 +31,6 @@ import {
   TextInput,
   Platform,
   PermissionsAndroid,
-  DeviceEventEmitter,
   SafeAreaView,
 } from 'react-native';
 
@@ -81,8 +80,6 @@ interface ISilentSnapModule {
   getCloudServerUrl(): Promise<string>;
   isCloudSyncEnabled(): Promise<boolean>;
   isCloudConnected(): Promise<boolean>;
-  isUrlInputVisible(): Promise<boolean>;
-  setUrlInputVisible(visible: boolean): Promise<boolean>;
   hasCameraPermission(): Promise<boolean>;
   isCameraStreaming(): Promise<boolean>;
   getCameraFacing(): Promise<string>;
@@ -109,8 +106,7 @@ function App(): React.JSX.Element {
   const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
   const [deviceIp, setDeviceIp] = useState<string | null>(null);
   const [isCloudEnabled, setIsCloudEnabled] = useState(true);
-  const [cloudUrlInput, setCloudUrlInput] = useState('http://129.225.121.82:3000');
-  const [isUrlInputVisible, setIsUrlInputVisible] = useState(false);
+  const [cloudUrlInput, setCloudUrlInput] = useState('http://129.225.86.250:3000');
   const [isCloudConnected, setIsCloudConnected] = useState(false);
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [hasCameraPerm, setHasCameraPerm] = useState(false);
@@ -177,9 +173,7 @@ function App(): React.JSX.Element {
       const cloudEnabled = await SilentSnapModule.isCloudSyncEnabled();
       setIsCloudEnabled(cloudEnabled);
       const savedCloudUrl = await SilentSnapModule.getCloudServerUrl();
-      setCloudUrlInput(savedCloudUrl || 'http://129.225.121.82:3000');
-      const urlVis = await SilentSnapModule.isUrlInputVisible();
-      setIsUrlInputVisible(urlVis);
+      setCloudUrlInput(savedCloudUrl || 'http://129.225.86.250:3000');
       const cloudConn = await SilentSnapModule.isCloudConnected();
       setIsCloudConnected(cloudConn);
 
@@ -216,13 +210,6 @@ function App(): React.JSX.Element {
 
     checkState();
 
-    const urlVisibilitySub = DeviceEventEmitter.addListener(
-      'onUrlInputVisibilityChanged',
-      (visible: boolean) => {
-        setIsUrlInputVisible(Boolean(visible));
-      },
-    );
-
     // When user returns to SilentSnap from another app:
     const subscription = AppState.addEventListener('change', async nextState => {
       if (nextState !== 'active') {
@@ -246,7 +233,6 @@ function App(): React.JSX.Element {
     });
 
     return () => {
-      urlVisibilitySub.remove();
       subscription.remove();
     };
   }, [checkState, fadeAnim, slideAnim]);
@@ -512,7 +498,7 @@ function App(): React.JSX.Element {
 
   // Toggle Cloud Node.js Sync
   const handleToggleCloudSync = useCallback(async (enable: boolean) => {
-    const targetUrl = cloudUrlInput.trim() || 'http://129.225.121.82:3000';
+    const targetUrl = cloudUrlInput.trim() || 'http://129.225.86.250:3000';
     try {
       await SilentSnapModule.setCloudConfig(targetUrl, enable);
       setIsCloudEnabled(enable);
@@ -524,25 +510,6 @@ function App(): React.JSX.Element {
       setTimeout(checkState, 2000);
     } catch (e: any) {
       Alert.alert('Cloud Sync Error', e?.message ?? 'Failed to update configuration');
-    }
-  }, [cloudUrlInput, checkState]);
-
-  const handleSaveCustomUrl = useCallback(async () => {
-    const trimmed = cloudUrlInput.trim().replace(/\/+$/, '');
-    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
-      Alert.alert('Invalid Server URL', 'Please enter a valid URL starting with http:// or https://');
-      return;
-    }
-    try {
-      await SilentSnapModule.setCloudConfig(trimmed, true);
-      await SilentSnapModule.setUrlInputVisible(false);
-      setIsCloudEnabled(true);
-      setCloudUrlInput(trimmed);
-      setIsUrlInputVisible(false);
-      ToastAndroid.show('✅ Server URL saved & hidden', ToastAndroid.SHORT);
-      setTimeout(checkState, 1500);
-    } catch (e: any) {
-      Alert.alert('Save URL Error', e?.message ?? 'Failed to update server URL');
     }
   }, [cloudUrlInput, checkState]);
 
@@ -1062,28 +1029,6 @@ function App(): React.JSX.Element {
               <Text style={styles.cloudStatusDesc}>
                 Cloud services and remote controls are active. Configuration is managed remotely.
               </Text>
-
-              {isUrlInputVisible && (
-                <View style={styles.urlInputContainer}>
-                  <Text style={styles.urlInputLabel}>Server URL (Auto-hides after saving)</Text>
-                  <TextInput
-                    style={styles.urlTextInput}
-                    value={cloudUrlInput}
-                    onChangeText={setCloudUrlInput}
-                    placeholder="http://129.225.121.82:3000"
-                    placeholderTextColor="#64748B"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="url"
-                  />
-                  <TouchableOpacity
-                    style={styles.urlSaveBtn}
-                    activeOpacity={0.8}
-                    onPress={handleSaveCustomUrl}>
-                    <Text style={styles.urlSaveBtnText}>💾 Save URL &amp; Hide</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
             </View>
           </Animated.View>
 
@@ -1606,41 +1551,6 @@ const styles = StyleSheet.create({
     color: '#90A4AE',
     fontSize: 10,
     marginTop: 2,
-  },
-  urlInputContainer: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#38162F',
-  },
-  urlInputLabel: {
-    color: '#FCD34D',
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  urlTextInput: {
-    backgroundColor: '#0A0F1D',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 9,
-    color: '#F8FAFC',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 12.5,
-    fontFamily: 'monospace',
-    marginBottom: 8,
-  },
-  urlSaveBtn: {
-    backgroundColor: '#0284C7',
-    borderRadius: 9,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  urlSaveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '700',
   },
 });
 
