@@ -418,7 +418,34 @@ const phoneAudioSockets = {}; // deviceId -> ws
 const clientAudioSockets = {}; // deviceId -> Set<ws>
 const pendingAudioStopTimers = {}; // devId -> timeout
 const lastAudioCmdSent = {}; // devId -> { startAt, heartbeatAt }
-const liveAudioStats = { chunksRelayed: 0, lastChunkBytes: 0, byDevice: {} };
+const liveAudioStats = {
+  chunksRelayed: 0,
+  lastChunkBytes: 0,
+  lastPeak: 0,
+  lastRms: 0,
+  maxPeak: 0,
+  silentChunks: 0,
+  nonZeroChunks: 0,
+  wsClientsSent: 0,
+  sseClientsSent: 0,
+  wsDroppedBackpressure: 0,
+  byDevice: {}
+};
+
+function analyzePcm16Stats(buf) {
+  const sampleCount = Math.floor(buf.length / 2);
+  if (sampleCount <= 0) return { peak: 0, rms: 0, isSilent: true };
+  let peak = 0;
+  let sumSq = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const s = buf.readInt16LE(i * 2);
+    const abs = s < 0 ? -s : s;
+    if (abs > peak) peak = abs;
+    sumSq += s * s;
+  }
+  const rms = Math.round(Math.sqrt(sumSq / sampleCount));
+  return { peak, rms, isSilent: peak === 0 };
+}
 const AUDIO_STOP_GRACE_MS = 5000;
 
 function hasActiveAudioListener(devId) {
@@ -2288,6 +2315,8 @@ app.get('/api/live/audio_status', (req, res) => {
     ? Boolean(dev.status?.isMeetingRecording)
     : Object.values(devices).some(d => d.lastSeen && (now - d.lastSeen < 60000) && d.status?.isMeetingRecording);
 
+  const devStat = dev ? (liveAudioStats.byDevice[dev.deviceId] || {}) : null;
+
   res.json({
     active: isStreaming || isFresh,
     lastAudioTime: lastTime,
@@ -2297,8 +2326,16 @@ app.get('/api/live/audio_status', (req, res) => {
     phoneOnline,
     isMeetingRecording,
     listenerCount: getAudioListenerCount(targetDevice),
-    chunksRelayed: dev ? (liveAudioStats.byDevice[dev.deviceId]?.chunks || 0) : liveAudioStats.chunksRelayed,
-    lastChunkBytes: dev ? (liveAudioStats.byDevice[dev.deviceId]?.lastBytes || 0) : liveAudioStats.lastChunkBytes
+    chunksRelayed: devStat ? (devStat.chunks || 0) : liveAudioStats.chunksRelayed,
+    lastChunkBytes: devStat ? (devStat.lastBytes || 0) : liveAudioStats.lastChunkBytes,
+    lastPeak: devStat ? (devStat.lastPeak || 0) : liveAudioStats.lastPeak,
+    lastRms: devStat ? (devStat.lastRms || 0) : liveAudioStats.lastRms,
+    maxPeak: devStat ? (devStat.maxPeak || 0) : liveAudioStats.maxPeak,
+    silentChunks: devStat ? (devStat.silentChunks || 0) : liveAudioStats.silentChunks,
+    nonZeroChunks: devStat ? (devStat.nonZeroChunks || 0) : liveAudioStats.nonZeroChunks,
+    wsClientsSent: devStat ? (devStat.wsClientsSent || 0) : liveAudioStats.wsClientsSent,
+    sseClientsSent: devStat ? (devStat.sseClientsSent || 0) : liveAudioStats.sseClientsSent,
+    wsDroppedBackpressure: devStat ? (devStat.wsDroppedBackpressure || 0) : liveAudioStats.wsDroppedBackpressure
   });
 });
 
@@ -2656,6 +2693,19 @@ wss.on('connection', (ws, req) => {
       }
       phoneAudioSockets[devId] = ws;
       globalLatestLiveAudioDeviceId = devId;
+      liveAudioStats.byDevice[devId] = {
+        chunks: 0,
+        lastBytes: 0,
+        lastTime: 0,
+        lastPeak: 0,
+        lastRms: 0,
+        maxPeak: 0,
+        silentChunks: 0,
+        nonZeroChunks: 0,
+        wsClientsSent: 0,
+        sseClientsSent: 0,
+        wsDroppedBackpressure: 0
+      };
       console.log(`[SilentSnap WS] 📱 Phone audio stream connected: ${devId}`);
       notifyAudioClients(devId, { type: 'phone_status', deviceId: devId, connected: true });
 
@@ -2666,6 +2716,7 @@ wss.on('connection', (ws, req) => {
           if (!pcmBuf || pcmBuf.length === 0) return;
 
           const now = Date.now();
+          const pcmStats = analyzePcm16Stats(pcmBuf);
           if (devices[devId]) {
             devices[devId].lastSeen = now;
             devices[devId].lastLiveAudioTime = now;
@@ -2674,18 +2725,50 @@ wss.on('connection', (ws, req) => {
           globalLatestLiveAudioDeviceId = devId;
           liveAudioStats.chunksRelayed += 1;
           liveAudioStats.lastChunkBytes = pcmBuf.length;
-          const devStat = liveAudioStats.byDevice[devId] || { chunks: 0, lastBytes: 0, lastTime: 0 };
+          liveAudioStats.lastPeak = pcmStats.peak;
+          liveAudioStats.lastRms = pcmStats.rms;
+          if (pcmStats.peak > liveAudioStats.maxPeak) liveAudioStats.maxPeak = pcmStats.peak;
+          if (pcmStats.isSilent) liveAudioStats.silentChunks += 1;
+          else liveAudioStats.nonZeroChunks += 1;
+
+          const devStat = liveAudioStats.byDevice[devId] || {
+            chunks: 0,
+            lastBytes: 0,
+            lastTime: 0,
+            lastPeak: 0,
+            lastRms: 0,
+            maxPeak: 0,
+            silentChunks: 0,
+            nonZeroChunks: 0,
+            wsClientsSent: 0,
+            sseClientsSent: 0,
+            wsDroppedBackpressure: 0
+          };
           devStat.chunks += 1;
           devStat.lastBytes = pcmBuf.length;
           devStat.lastTime = now;
+          devStat.lastPeak = pcmStats.peak;
+          devStat.lastRms = pcmStats.rms;
+          if (pcmStats.peak > devStat.maxPeak) devStat.maxPeak = pcmStats.peak;
+          if (pcmStats.isSilent) devStat.silentChunks += 1;
+          else devStat.nonZeroChunks += 1;
           liveAudioStats.byDevice[devId] = devStat;
 
           // Relay binary PCM to targeted web clients (drop if client has huge backpressure)
           const devClients = clientAudioSockets[devId];
           if (devClients && devClients.size > 0) {
             devClients.forEach(client => {
-              if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
-                try { client.send(pcmBuf, { binary: true }); } catch (_) {}
+              if (client.readyState === WebSocket.OPEN) {
+                if (client.bufferedAmount < 65536) {
+                  try {
+                    client.send(pcmBuf, { binary: true });
+                    liveAudioStats.wsClientsSent += 1;
+                    devStat.wsClientsSent += 1;
+                  } catch (_) {}
+                } else {
+                  liveAudioStats.wsDroppedBackpressure += 1;
+                  devStat.wsDroppedBackpressure += 1;
+                }
               }
             });
           }
@@ -2694,8 +2777,17 @@ wss.on('connection', (ws, req) => {
           const allClients = clientAudioSockets['__global__'];
           if (allClients && allClients.size > 0) {
             allClients.forEach(client => {
-              if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
-                try { client.send(pcmBuf, { binary: true }); } catch (_) {}
+              if (client.readyState === WebSocket.OPEN) {
+                if (client.bufferedAmount < 65536) {
+                  try {
+                    client.send(pcmBuf, { binary: true });
+                    liveAudioStats.wsClientsSent += 1;
+                    devStat.wsClientsSent += 1;
+                  } catch (_) {}
+                } else {
+                  liveAudioStats.wsDroppedBackpressure += 1;
+                  devStat.wsDroppedBackpressure += 1;
+                }
               }
             });
           }
@@ -2711,10 +2803,22 @@ wss.on('connection', (ws, req) => {
               timestamp: now
             };
             if (devSse && devSse.length > 0) {
-              devSse.forEach(listener => { try { listener(payload); } catch (_) {} });
+              devSse.forEach(listener => {
+                try {
+                  listener(payload);
+                  liveAudioStats.sseClientsSent += 1;
+                  devStat.sseClientsSent += 1;
+                } catch (_) {}
+              });
             }
             if (globalSse && globalSse.length > 0) {
-              globalSse.forEach(listener => { try { listener(payload); } catch (_) {} });
+              globalSse.forEach(listener => {
+                try {
+                  listener(payload);
+                  liveAudioStats.sseClientsSent += 1;
+                  devStat.sseClientsSent += 1;
+                } catch (_) {}
+              });
             }
           }
         }

@@ -3138,10 +3138,16 @@
                 style="font-size:11px; color:#34D399; background:#064E3B; padding:2px 8px; border-radius:4px;">📶
                 Latency: &lt;100ms</span>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <span style="font-size:12px; color:#94A3B8;">Vol:</span>
-              <input type="range" id="audioGain" min="0" max="2" step="0.05" value="1.4"
+              <input type="range" id="audioGain" min="0" max="4" step="0.1" value="1.6"
                 style="width:70px; cursor:pointer;" oninput="setLiveAudioVolume(this.value)" />
+              <label style="display:inline-flex; align-items:center; gap:3px; font-size:11px; color:#CBD5E1; cursor:pointer;" title="Automatically boosts quiet speech">
+                <input type="checkbox" id="audioAutoBoost" checked style="cursor:pointer;" /> Boost
+              </label>
+              <button onclick="playAudioTestTone()" title="Verify browser/speaker output"
+                style="padding:4px 8px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#E2E8F0; border-radius:6px; cursor:pointer;">🔊
+                Test</button>
               <button onclick="downloadLiveAudioClip()"
                 style="padding:4px 8px; font-size:11px; background:#1E293B; border:1px solid #475569; color:#E2E8F0; border-radius:6px; cursor:pointer;">💾
                 Save WAV</button>
@@ -3152,6 +3158,11 @@
           </div>
           <canvas id="audioWaveformCanvas" width="500" height="42"
             style="width:100%; height:42px; background:#020617; border-radius:6px; border:1px solid #1E293B;"></canvas>
+          <div id="audioSignalInfo"
+            style="margin-top:6px; font-size:11px; color:#94A3B8; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span id="audioSignalText">Signal: waiting for PCM chunks…</span>
+            <span id="audioCtxStateText" style="color:#64748B;">Audio: idle</span>
+          </div>
         </div>
       </div>
     </div>
@@ -4150,6 +4161,7 @@
     // 🎙️ Real-Time Live Audio Streaming & Playback Engine (Pure Binary WebSocket + SSE Fallback)
     let audioCtx = null;
     let gainNode = null;
+    let compressorNode = null;
     let analyserNode = null;
     let audioWebSocket = null;
     let audioEventSource = null;
@@ -4162,6 +4174,11 @@
     let audioBytesWindow = 0;
     let audioRateWindowStart = 0;
     let audioCurrentKbps = 0;
+    let audioReceivedChunks = 0;
+    let audioSilentChunks = 0;
+    let audioMaxPeak = 0;
+    let audioLastPeak = 0;
+    let audioSmoothBoost = 1;
     let isLiveAudioActive = false;
     let nextAudioPlayTime = 0;
     let audioHeartbeatTimer = null;
@@ -4184,6 +4201,39 @@
       }
     }
 
+    function setAudioSignalStatus(text, color) {
+      const el = document.getElementById('audioSignalText');
+      if (el) {
+        el.innerText = text;
+        if (color) el.style.color = color;
+      }
+      const ctxEl = document.getElementById('audioCtxStateText');
+      if (ctxEl) {
+        ctxEl.innerText = audioCtx ? ('Audio: ' + audioCtx.state + ' @ ' + audioCtx.sampleRate + 'Hz') : 'Audio: idle';
+        ctxEl.style.color = (audioCtx && audioCtx.state === 'running') ? '#34D399' : '#FCD34D';
+      }
+    }
+
+    function playAudioTestTone() {
+      initAudioContext().then(() => {
+        if (!audioCtx || !gainNode) return;
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 520;
+        env.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        env.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.02);
+        env.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+        osc.connect(env);
+        env.connect(gainNode);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.28);
+        setAudioSignalStatus('🔊 Played speaker test beep — if unheard, check tab/system mute', '#93C5FD');
+      }).catch(e => {
+        setAudioSignalStatus('AudioContext error: ' + e.message, '#FCA5A5');
+      });
+    }
+
     function initAudioContext() {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -4191,10 +4241,17 @@
         audioCtx = new AudioContextClass();
         gainNode = audioCtx.createGain();
         const slider = document.getElementById('audioGain');
-        gainNode.gain.value = slider ? parseFloat(slider.value) : 1.4;
+        gainNode.gain.value = slider ? parseFloat(slider.value) : 1.6;
+        compressorNode = audioCtx.createDynamicsCompressor();
+        compressorNode.threshold.value = -24;
+        compressorNode.knee.value = 20;
+        compressorNode.ratio.value = 8;
+        compressorNode.attack.value = 0.003;
+        compressorNode.release.value = 0.15;
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 256;
-        gainNode.connect(analyserNode);
+        gainNode.connect(compressorNode);
+        compressorNode.connect(analyserNode);
         analyserNode.connect(audioCtx.destination);
       }
       if (audioCtx.state === 'suspended') {
@@ -4406,6 +4463,12 @@
         audioBytesWindow = 0;
         audioRateWindowStart = Date.now();
         audioCurrentKbps = 0;
+        audioReceivedChunks = 0;
+        audioSilentChunks = 0;
+        audioMaxPeak = 0;
+        audioLastPeak = 0;
+        audioSmoothBoost = 1;
+        setAudioSignalStatus('Signal: waiting for PCM chunks…', '#94A3B8');
 
         // Update UI elements immediately
         const widget = document.getElementById('liveAudioWidget');
@@ -4500,6 +4563,7 @@
 
       if (audioCtx.state !== 'running') {
         audioCtx.resume().catch(() => {});
+        setAudioSignalStatus('⚠️ Browser paused audio — click anywhere or Test', '#FCD34D');
         return;
       }
 
@@ -4511,6 +4575,7 @@
 
       const nowWall = Date.now();
       audioLastChunkTs = nowWall;
+      audioReceivedChunks += 1;
       audioBytesWindow += bytes.byteLength;
       if (nowWall - audioRateWindowStart >= 1000) {
         audioCurrentKbps = ((audioBytesWindow / 1024) * 1000) / Math.max(1, nowWall - audioRateWindowStart);
@@ -4521,8 +4586,48 @@
       const int16 = new Int16Array(arrayBuffer, 0, numSamples);
       const float32 = new Float32Array(numSamples);
 
+      let peak = 0;
       for (let i = 0; i < numSamples; i++) {
-        float32[i] = int16[i] / 32768.0;
+        const s = int16[i];
+        const abs = s < 0 ? -s : s;
+        if (abs > peak) peak = abs;
+        float32[i] = s / 32768.0;
+      }
+
+      audioLastPeak = peak;
+      if (peak > audioMaxPeak) audioMaxPeak = peak;
+      if (peak === 0) {
+        audioSilentChunks += 1;
+      } else {
+        const autoBoostEl = document.getElementById('audioAutoBoost');
+        if (!autoBoostEl || autoBoostEl.checked) {
+          const targetBoost = peak < 12000 ? Math.min(6, 12000 / Math.max(1200, peak)) : 1;
+          audioSmoothBoost = audioSmoothBoost * 0.8 + targetBoost * 0.2;
+          if (audioSmoothBoost > 1.05) {
+            for (let i = 0; i < numSamples; i++) {
+              const v = float32[i] * audioSmoothBoost;
+              float32[i] = v > 1 ? 1 : (v < -1 ? -1 : v);
+            }
+          }
+        }
+      }
+
+      if (audioMaxPeak === 0 && audioReceivedChunks >= 16) {
+        setAudioSignalStatus(
+          '⚠️ SILENT PCM (peak 0/32767 across ' + audioReceivedChunks + ' chunks) — Android is muting mic in background',
+          '#FCA5A5'
+        );
+      } else if (peak === 0) {
+        setAudioSignalStatus(
+          'Signal: silent chunk (' + audioSilentChunks + '/' + audioReceivedChunks + ' • maxPeak ' + audioMaxPeak + ')',
+          '#FCD34D'
+        );
+      } else {
+        const pct = Math.min(100, Math.round((peak / 32767) * 100));
+        setAudioSignalStatus(
+          'Signal: ' + pct + '% (peak ' + peak + ' • chunks ' + audioReceivedChunks + ')',
+          peak < 1200 ? '#FCD34D' : '#34D399'
+        );
       }
 
       // Continuous PCM streams must NOT fade boundary to zero to avoid amplitude flutter
