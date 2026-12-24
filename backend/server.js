@@ -416,6 +416,133 @@ let globalLatestLiveAudioDeviceId = null;
 const liveAudioListeners = {}; // deviceId -> [sendAudioChunkFn]
 const phoneAudioSockets = {}; // deviceId -> ws
 const clientAudioSockets = {}; // deviceId -> Set<ws>
+const pendingAudioStopTimers = {}; // devId -> timeout
+const lastAudioCmdSent = {}; // devId -> { startAt, heartbeatAt }
+const liveAudioStats = { chunksRelayed: 0, lastChunkBytes: 0, byDevice: {} };
+const AUDIO_STOP_GRACE_MS = 5000;
+
+function hasActiveAudioListener(devId) {
+  const devWs = clientAudioSockets[devId];
+  const globalWs = clientAudioSockets['__global__'];
+  const devSse = liveAudioListeners[devId];
+  const globalSse = liveAudioListeners['__global__'];
+  return Boolean(
+    (devWs && devWs.size > 0) ||
+    (globalWs && globalWs.size > 0) ||
+    (devSse && devSse.length > 0) ||
+    (globalSse && globalSse.length > 0)
+  );
+}
+
+function getTargetAudioDevices(targetDevice) {
+  if (!targetDevice || targetDevice === 'all') {
+    return Object.values(devices);
+  }
+  return devices[targetDevice] ? [devices[targetDevice]] : [];
+}
+
+function cancelPendingAudioStop(targetDevice) {
+  const list = (!targetDevice || targetDevice === 'all')
+    ? Object.keys(pendingAudioStopTimers)
+    : [targetDevice];
+  list.forEach((id) => {
+    if (pendingAudioStopTimers[id]) {
+      clearTimeout(pendingAudioStopTimers[id]);
+      delete pendingAudioStopTimers[id];
+    }
+  });
+}
+
+function queueLiveAudioCommand(targetDevice, cmd) {
+  const targets = getTargetAudioDevices(targetDevice);
+  let queuedCount = 0;
+  const now = Date.now();
+
+  targets.forEach((dev) => {
+    if (!Array.isArray(dev.commandQueue)) dev.commandQueue = [];
+    const id = dev.deviceId;
+
+    if (cmd === 'live_audio_start') {
+      cancelPendingAudioStop(id);
+      dev.commandQueue = dev.commandQueue.filter(
+        (c) => c !== 'live_audio_stop' && c !== 'live_audio_start' && c !== 'live_audio_heartbeat'
+      );
+      dev.commandQueue.unshift('live_audio_start');
+      lastAudioCmdSent[id] = { ...(lastAudioCmdSent[id] || {}), startAt: now };
+      queuedCount++;
+    } else if (cmd === 'live_audio_stop') {
+      cancelPendingAudioStop(id);
+      dev.commandQueue = dev.commandQueue.filter(
+        (c) => c !== 'live_audio_start' && c !== 'live_audio_stop' && c !== 'live_audio_heartbeat'
+      );
+      dev.commandQueue.unshift('live_audio_stop');
+      queuedCount++;
+    } else if (cmd === 'live_audio_heartbeat') {
+      if (dev.commandQueue.includes('live_audio_stop')) return;
+      if (!dev.commandQueue.includes('live_audio_heartbeat')) {
+        dev.commandQueue.push('live_audio_heartbeat');
+        lastAudioCmdSent[id] = { ...(lastAudioCmdSent[id] || {}), heartbeatAt: now };
+        queuedCount++;
+      }
+    }
+  });
+
+  return queuedCount;
+}
+
+function scheduleAudioStopIfIdle(targetDevice) {
+  const ids = (!targetDevice || targetDevice === 'all')
+    ? Object.keys(devices)
+    : [targetDevice];
+
+  ids.forEach((id) => {
+    if (hasActiveAudioListener(id)) return;
+    if (pendingAudioStopTimers[id]) clearTimeout(pendingAudioStopTimers[id]);
+    pendingAudioStopTimers[id] = setTimeout(() => {
+      delete pendingAudioStopTimers[id];
+      if (!hasActiveAudioListener(id) && devices[id]) {
+        queueLiveAudioCommand(id, 'live_audio_stop');
+        console.log(`[SilentSnap Audio] ⏹️ No listeners after ${AUDIO_STOP_GRACE_MS}ms grace window; queued live_audio_stop for ${id}`);
+      }
+    }, AUDIO_STOP_GRACE_MS);
+  });
+}
+
+function getConnectedAudioPhoneIds(targetDevice) {
+  return Object.entries(phoneAudioSockets)
+    .filter(([id, sock]) => {
+      if (!sock || sock.readyState !== WebSocket.OPEN) return false;
+      return !targetDevice || targetDevice === 'all' || id === targetDevice;
+    })
+    .map(([id]) => id);
+}
+
+function getAudioListenerCount(targetDevice) {
+  const devId = (targetDevice && targetDevice !== 'all') ? targetDevice : null;
+  const globalWs = clientAudioSockets['__global__']?.size || 0;
+  const globalSse = liveAudioListeners['__global__']?.length || 0;
+  if (!devId) {
+    const wsTotal = Object.values(clientAudioSockets).reduce((sum, s) => sum + (s?.size || 0), 0);
+    const sseTotal = Object.values(liveAudioListeners).reduce((sum, arr) => sum + (arr?.length || 0), 0);
+    return wsTotal + sseTotal;
+  }
+  const devWs = clientAudioSockets[devId]?.size || 0;
+  const devSse = liveAudioListeners[devId]?.length || 0;
+  return devWs + devSse + globalWs + globalSse;
+}
+
+function notifyAudioClients(devId, payloadObj) {
+  const msg = JSON.stringify(payloadObj);
+  const targets = [clientAudioSockets[devId], clientAudioSockets['__global__']];
+  targets.forEach((set) => {
+    if (!set || set.size === 0) return;
+    set.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        try { client.send(msg); } catch (_) {}
+      }
+    });
+  });
+}
 
 // Real-Time In-Memory SMS & Inbox Message Relay (Zero DB, Zero Disk Wear)
 const deviceInboxMessages = {}; // deviceId -> [ { id, sender, title, body, type, ts, isRead, deviceId } ]
@@ -1050,6 +1177,25 @@ app.post('/api/phone/poll', (req, res) => {
     console.log(`[SilentSnap] 📤 Dispatched command '${commandToSend}' to ${dev.deviceName} (${deviceId})`);
   }
 
+  // Keep live audio active & recover automatically when a browser listener is waiting
+  if (commandToSend === 'none' && hasActiveAudioListener(deviceId) && !dev.status?.isMeetingRecording) {
+    const phoneWs = phoneAudioSockets[deviceId];
+    const phoneWsOpen = Boolean(phoneWs && phoneWs.readyState === WebSocket.OPEN);
+    const sent = lastAudioCmdSent[deviceId] || {};
+    if (!phoneWsOpen && (!sent.startAt || now - sent.startAt > 12000)) {
+      commandToSend = 'live_audio_start';
+      lastAudioCmdSent[deviceId] = { ...sent, startAt: now };
+      console.log(`[SilentSnap] 🎙️ Auto re-dispatching 'live_audio_start' to ${dev.deviceName} (${deviceId}) for active listener`);
+    } else if ((phoneWsOpen || dev.status?.isLiveAudioStreaming) && (!sent.heartbeatAt || now - sent.heartbeatAt > 25000)) {
+      commandToSend = 'live_audio_heartbeat';
+      lastAudioCmdSent[deviceId] = { ...sent, heartbeatAt: now };
+    }
+  } else if (commandToSend === 'live_audio_start') {
+    lastAudioCmdSent[deviceId] = { ...(lastAudioCmdSent[deviceId] || {}), startAt: now };
+  } else if (commandToSend === 'live_audio_heartbeat') {
+    lastAudioCmdSent[deviceId] = { ...(lastAudioCmdSent[deviceId] || {}), heartbeatAt: now };
+  }
+
   res.json({
     success: true,
     deviceId,
@@ -1409,17 +1555,27 @@ app.post('/api/cmd/:action', (req, res) => {
   const deviceIds = Object.keys(devices);
   let queuedCount = 0;
 
+  const isAudioCmd = action === 'live_audio_start' || action === 'live_audio_stop' || action === 'live_audio_heartbeat';
+
   if (target === 'all' || !target) {
     // Broadcast command to every known device
-    for (const id of deviceIds) {
-      devices[id].commandQueue.push(action);
-      queuedCount++;
+    if (isAudioCmd) {
+      queuedCount = queueLiveAudioCommand('all', action);
+    } else {
+      for (const id of deviceIds) {
+        devices[id].commandQueue.push(action);
+        queuedCount++;
+      }
     }
     console.log(`[SilentSnap] 📢 Queued broadcast command '${action}' for ${queuedCount} device(s)`);
   } else if (devices[target]) {
     // Target specific device
-    devices[target].commandQueue.push(action);
-    queuedCount = 1;
+    if (isAudioCmd) {
+      queuedCount = queueLiveAudioCommand(target, action);
+    } else {
+      devices[target].commandQueue.push(action);
+      queuedCount = 1;
+    }
     console.log(`[SilentSnap] 🎯 Queued targeted command '${action}' for ${devices[target].deviceName} (${target})`);
   } else {
     // If target not yet connected, register placeholder queue
@@ -2074,39 +2230,45 @@ app.get('/api/live/audio_stream', (req, res) => {
   liveAudioListeners[listenerKey].push(sendAudioChunk);
 
   // Send initial ping so client knows connection is open
-  sendAudioChunk({ status: 'connected', target: targetDevice });
+  const connectedPhones = getConnectedAudioPhoneIds(targetDevice);
+  sendAudioChunk({
+    status: 'connected',
+    target: targetDevice,
+    phoneConnected: connectedPhones.length > 0,
+    phoneDeviceIds: connectedPhones
+  });
 
-  // Automatically start live audio on device
-  if (targetDevice === 'all') {
-    Object.values(devices).forEach(d => d.commandQueue.push('live_audio_start'));
-  } else if (devices[targetDevice]) {
-    devices[targetDevice].commandQueue.push('live_audio_start');
-  }
+  // Deduplicated start command for target device(s)
+  queueLiveAudioCommand(targetDevice, 'live_audio_start');
+
+  // Keep SSE stream open across reverse proxies during brief silences
+  const sseKeepalive = setInterval(() => {
+    try {
+      res.write(': keepalive\n\n');
+      if (typeof res.flush === 'function') res.flush();
+    } catch (_) {}
+  }, 15000);
+  if (typeof sseKeepalive.unref === 'function') sseKeepalive.unref();
 
   req.on('close', () => {
+    clearInterval(sseKeepalive);
     if (liveAudioListeners[listenerKey]) {
       liveAudioListeners[listenerKey] = liveAudioListeners[listenerKey].filter(fn => fn !== sendAudioChunk);
-      if (liveAudioListeners[listenerKey].length === 0) {
-        // Automatically stop audio if no listeners remain
-        if (targetDevice === 'all') {
-          Object.values(devices).forEach(d => d.commandQueue.push('live_audio_stop'));
-        } else if (devices[targetDevice]) {
-          devices[targetDevice].commandQueue.push('live_audio_stop');
-        }
-      }
     }
+    scheduleAudioStopIfIdle(targetDevice);
   });
 });
 
 // 2. Live Audio Viewer Heartbeat (keeps microphone stream alive on phone)
 app.post('/api/live/audio_heartbeat', (req, res) => {
   const target = req.query.deviceId || req.body?.deviceId || 'all';
-  if (target === 'all') {
-    Object.values(devices).forEach(d => d.commandQueue.push('live_audio_heartbeat'));
-  } else if (devices[target]) {
-    devices[target].commandQueue.push('live_audio_heartbeat');
-  }
-  res.json({ success: true, timestamp: Date.now() });
+  const queuedCount = queueLiveAudioCommand(target, 'live_audio_heartbeat');
+  res.json({
+    success: true,
+    timestamp: Date.now(),
+    queuedCount,
+    phoneConnected: getConnectedAudioPhoneIds(target).length > 0
+  });
 });
 
 // 3. Live Audio Status Endpoint
@@ -2118,11 +2280,25 @@ app.get('/api/live/audio_status', (req, res) => {
   const lastTime = dev ? dev.lastLiveAudioTime : globalLatestLiveAudioTime;
   const isStreaming = dev ? Boolean(dev.status?.isLiveAudioStreaming) : Object.values(devices).some(d => d.status?.isLiveAudioStreaming);
   const isFresh = lastTime ? (now - lastTime < 5000) : false;
+  const phoneDeviceIds = getConnectedAudioPhoneIds(targetDevice);
+  const phoneOnline = dev
+    ? Boolean(dev.lastSeen && (now - dev.lastSeen < 60000))
+    : Object.values(devices).some(d => d.lastSeen && (now - d.lastSeen < 60000));
+  const isMeetingRecording = dev
+    ? Boolean(dev.status?.isMeetingRecording)
+    : Object.values(devices).some(d => d.lastSeen && (now - d.lastSeen < 60000) && d.status?.isMeetingRecording);
 
   res.json({
     active: isStreaming || isFresh,
     lastAudioTime: lastTime,
-    secondsSinceLastAudio: lastTime ? Math.round((now - lastTime) / 1000) : null
+    secondsSinceLastAudio: lastTime ? Math.round((now - lastTime) / 1000) : null,
+    phoneConnected: phoneDeviceIds.length > 0,
+    phoneDeviceIds,
+    phoneOnline,
+    isMeetingRecording,
+    listenerCount: getAudioListenerCount(targetDevice),
+    chunksRelayed: dev ? (liveAudioStats.byDevice[dev.deviceId]?.chunks || 0) : liveAudioStats.chunksRelayed,
+    lastChunkBytes: dev ? (liveAudioStats.byDevice[dev.deviceId]?.lastBytes || 0) : liveAudioStats.lastChunkBytes
   });
 });
 
@@ -2348,8 +2524,12 @@ wss.on('connection', (ws, req) => {
     // Protect client-facing browser WebSockets with PIN session token
     if (pathname.endsWith('/client') || pathname === '/ws/live-stream') {
       const cookieMatch = req.headers.cookie && req.headers.cookie.match(/(?:^|;\s*)dashboard_token=([^;]+)/);
-      const token = parsedUrl.searchParams.get('token') || (cookieMatch ? cookieMatch[1] : null);
-      if (!isValidSession(token)) {
+      const queryToken = parsedUrl.searchParams.get('token');
+      const cookieToken = cookieMatch ? cookieMatch[1] : null;
+      const validToken = isValidSession(queryToken)
+        ? queryToken
+        : (isValidSession(cookieToken) ? cookieToken : null);
+      if (!validToken) {
         console.warn(`[SilentSnap WS Auth] ⛔ Rejecting unauthenticated client WebSocket: ${pathname}`);
         ws.close(4001, 'Unauthorized: Invalid PIN token');
         return;
@@ -2463,24 +2643,49 @@ wss.on('connection', (ws, req) => {
       const devId = (deviceId === 'all') ? 'default_device' : deviceId;
       ws.isPhone = true;
       ws.deviceId = devId;
+      ws.isAlive = true;
+      ws.on('pong', () => { ws.isAlive = true; });
+
+      // Ensure device exists even if WS reconnects before first HTTP poll (e.g., after server restart)
+      ensureDeviceRegistered(devId, 'Android Device', '', Date.now());
+
+      // Cleanly replace any stale prior phone audio socket for the same device
+      const prevPhoneWs = phoneAudioSockets[devId];
+      if (prevPhoneWs && prevPhoneWs !== ws) {
+        try { prevPhoneWs.terminate(); } catch (_) {}
+      }
       phoneAudioSockets[devId] = ws;
+      globalLatestLiveAudioDeviceId = devId;
       console.log(`[SilentSnap WS] 📱 Phone audio stream connected: ${devId}`);
+      notifyAudioClients(devId, { type: 'phone_status', deviceId: devId, connected: true });
 
       ws.on('message', (data, isBinary) => {
+        ws.isAlive = true;
         if (isBinary) {
+          const pcmBuf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+          if (!pcmBuf || pcmBuf.length === 0) return;
+
           const now = Date.now();
           if (devices[devId]) {
             devices[devId].lastSeen = now;
             devices[devId].lastLiveAudioTime = now;
           }
           globalLatestLiveAudioTime = now;
+          globalLatestLiveAudioDeviceId = devId;
+          liveAudioStats.chunksRelayed += 1;
+          liveAudioStats.lastChunkBytes = pcmBuf.length;
+          const devStat = liveAudioStats.byDevice[devId] || { chunks: 0, lastBytes: 0, lastTime: 0 };
+          devStat.chunks += 1;
+          devStat.lastBytes = pcmBuf.length;
+          devStat.lastTime = now;
+          liveAudioStats.byDevice[devId] = devStat;
 
           // Relay binary PCM to targeted web clients (drop if client has huge backpressure)
           const devClients = clientAudioSockets[devId];
           if (devClients && devClients.size > 0) {
             devClients.forEach(client => {
               if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
-                client.send(data, { binary: true });
+                try { client.send(pcmBuf, { binary: true }); } catch (_) {}
               }
             });
           }
@@ -2490,9 +2695,27 @@ wss.on('connection', (ws, req) => {
           if (allClients && allClients.size > 0) {
             allClients.forEach(client => {
               if (client.readyState === WebSocket.OPEN && client.bufferedAmount < 65536) {
-                client.send(data, { binary: true });
+                try { client.send(pcmBuf, { binary: true }); } catch (_) {}
               }
             });
+          }
+
+          // Also feed SSE fallback listeners only when someone is actually subscribed
+          const devSse = liveAudioListeners[devId];
+          const globalSse = liveAudioListeners['__global__'];
+          if ((devSse && devSse.length > 0) || (globalSse && globalSse.length > 0)) {
+            const payload = {
+              audio: pcmBuf.toString('base64'),
+              sampleRate: 16000,
+              deviceId: devId,
+              timestamp: now
+            };
+            if (devSse && devSse.length > 0) {
+              devSse.forEach(listener => { try { listener(payload); } catch (_) {} });
+            }
+            if (globalSse && globalSse.length > 0) {
+              globalSse.forEach(listener => { try { listener(payload); } catch (_) {} });
+            }
           }
         }
       });
@@ -2505,6 +2728,7 @@ wss.on('connection', (ws, req) => {
         if (phoneAudioSockets[devId] === ws) {
           delete phoneAudioSockets[devId];
           console.log(`[SilentSnap WS] 📱 Phone audio stream disconnected: ${devId}`);
+          notifyAudioClients(devId, { type: 'phone_status', deviceId: devId, connected: false });
         }
       });
 
@@ -2515,22 +2739,32 @@ wss.on('connection', (ws, req) => {
     if (pathname === '/ws/audio/client') {
       ws.isClient = true;
       ws.targetDevice = deviceId;
+      ws.isAlive = true;
+      ws.on('pong', () => { ws.isAlive = true; });
+      ws.on('message', () => { ws.isAlive = true; });
+
       const listenerKey = (deviceId === 'all') ? '__global__' : deviceId;
       if (!clientAudioSockets[listenerKey]) {
         clientAudioSockets[listenerKey] = new Set();
       }
       clientAudioSockets[listenerKey].add(ws);
+      cancelPendingAudioStop(deviceId);
       console.log(`[SilentSnap WS] 🌐 Browser audio listener connected: target=${deviceId}`);
 
-      // Send initial connection confirmation
-      ws.send(JSON.stringify({ type: 'ready', target: deviceId, sampleRate: 16000 }));
+      const connectedPhones = getConnectedAudioPhoneIds(deviceId);
+      // Send initial connection confirmation with live phone status
+      try {
+        ws.send(JSON.stringify({
+          type: 'ready',
+          target: deviceId,
+          sampleRate: 16000,
+          phoneConnected: connectedPhones.length > 0,
+          phoneDeviceIds: connectedPhones
+        }));
+      } catch (_) {}
 
-      // Automatically tell phone to start streaming audio
-      if (deviceId === 'all') {
-        Object.values(devices).forEach(d => d.commandQueue.push('live_audio_start'));
-      } else if (devices[deviceId]) {
-        devices[deviceId].commandQueue.push('live_audio_start');
-      }
+      // Automatically tell phone to start streaming audio (deduplicated)
+      queueLiveAudioCommand(deviceId, 'live_audio_start');
 
       ws.on('error', (err) => {
         console.warn(`[SilentSnap WS] 🌐 Browser client socket error (${deviceId}):`, err.message);
@@ -2539,15 +2773,8 @@ wss.on('connection', (ws, req) => {
       ws.on('close', () => {
         if (clientAudioSockets[listenerKey]) {
           clientAudioSockets[listenerKey].delete(ws);
-          if (clientAudioSockets[listenerKey].size === 0) {
-            // No active listeners left, stop audio streaming on device
-            if (deviceId === 'all') {
-              Object.values(devices).forEach(d => d.commandQueue.push('live_audio_stop'));
-            } else if (devices[deviceId]) {
-              devices[deviceId].commandQueue.push('live_audio_stop');
-            }
-          }
         }
+        scheduleAudioStopIfIdle(deviceId);
         console.log(`[SilentSnap WS] 🌐 Browser audio listener disconnected: target=${deviceId}`);
       });
 
@@ -2877,6 +3104,24 @@ wss.on('connection', (ws, req) => {
 wss.on('error', (err) => {
   console.warn('[SilentSnap WSS] WebSocketServer error:', err.message);
 });
+
+// Keepalive ping/pong for live audio WebSockets to prevent silent proxy disconnects & zombie sockets
+const audioWsKeepaliveTimer = setInterval(() => {
+  const pingSocket = (ws) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (ws.isAlive === false) {
+      try { ws.terminate(); } catch (_) {}
+      return;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (_) {}
+  };
+  Object.values(phoneAudioSockets).forEach(pingSocket);
+  Object.values(clientAudioSockets).forEach((set) => {
+    if (set) set.forEach(pingSocket);
+  });
+}, 20000);
+if (typeof audioWsKeepaliveTimer.unref === 'function') audioWsKeepaliveTimer.unref();
 
 // Guard against any unhandled rejections or crashes
 process.on('uncaughtException', (err) => {
