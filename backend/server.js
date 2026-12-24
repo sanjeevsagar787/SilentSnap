@@ -2335,7 +2335,13 @@ app.get('/api/live/audio_status', (req, res) => {
     nonZeroChunks: devStat ? (devStat.nonZeroChunks || 0) : liveAudioStats.nonZeroChunks,
     wsClientsSent: devStat ? (devStat.wsClientsSent || 0) : liveAudioStats.wsClientsSent,
     sseClientsSent: devStat ? (devStat.sseClientsSent || 0) : liveAudioStats.sseClientsSent,
-    wsDroppedBackpressure: devStat ? (devStat.wsDroppedBackpressure || 0) : liveAudioStats.wsDroppedBackpressure
+    wsDroppedBackpressure: devStat ? (devStat.wsDroppedBackpressure || 0) : liveAudioStats.wsDroppedBackpressure,
+    audioSource: dev?.status?.audioSource || '',
+    audioError: dev?.status?.audioError || '',
+    audioFgsActive: dev ? Boolean(dev.status?.audioFgsActive) : null,
+    audioClientSilenced: dev ? Boolean(dev.status?.audioClientSilenced) : null,
+    audioMicMuted: dev ? Boolean(dev.status?.audioMicMuted) : null,
+    hasMicPermission: dev ? (dev.status?.hasMicPermission ?? null) : null
   });
 });
 
